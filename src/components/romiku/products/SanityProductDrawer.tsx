@@ -24,6 +24,7 @@ import {
   type ProductDrawerReadClient,
   type SupplierOption,
 } from "./productDrawerActions";
+import { ProductDrawerFacts, costSourceLabel } from "./ProductDrawerFacts";
 import type { SanityCatalogProduct } from "./sanityCatalogSource";
 import { ProductCandidateImage } from "./ProductCandidateImage";
 import { createSupabaseProductDrawerClient } from "./supabaseProductDrawerClient";
@@ -476,15 +477,23 @@ const ProductDrawerSession = ({
     >
       <SheetContent
         side="right"
-        className="ds-detail-drawer w-full overflow-y-auto sm:max-w-xl"
+        className="ds-detail-drawer w-full overflow-y-auto sm:max-w-3xl"
       >
         <SheetHeader>
           <SheetTitle>{productText(product.name)}</SheetTitle>
           <SheetDescription>
-            产品主数据只读；内部采购资料保存到 CRM。
+            名称、图片和参数来自网站（只读）；采购资料保存在 CRM。
           </SheetDescription>
         </SheetHeader>
-        <section className="space-y-3 px-4" aria-label="产品详情">
+        <ProductDrawerFacts
+          suppliers={suppliers}
+          costs={costs}
+          packing={packingBaseline}
+        />
+        <section
+          className="mx-4 space-y-3 rounded-xl border p-4"
+          aria-label="产品详情"
+        >
           <ProductCandidateImage
             sku={product.sku ?? ""}
             candidates={
@@ -533,7 +542,10 @@ const ProductDrawerSession = ({
             )}
           </div>
         </section>
-        <section className="space-y-4 border-t p-4" aria-label="内部采购资料">
+        <section
+          className="space-y-4 p-4 [&>*]:rounded-xl [&>*]:border [&>*]:p-4"
+          aria-label="内部采购资料"
+        >
           <div className="space-y-2">
             <label htmlFor="internal-notes">产品备注</label>
             <Textarea
@@ -935,14 +947,34 @@ const ProductDrawerSession = ({
           <div className="space-y-2">
             <h3 className="font-medium">参考成本 / 成本历史</h3>
             {costs.length ? (
-              <ul>
-                {costs.map((cost) => (
-                  <li key={cost.id}>
-                    {cost.currency} {cost.cost} · {cost.effective_date} ·{" "}
-                    {cost.source_type === "manual" ? "手动" : cost.source_type}
-                  </li>
-                ))}
-              </ul>
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-muted-foreground">
+                    <th className="py-1 font-medium">生效日期</th>
+                    <th className="py-1 text-right font-medium">成本</th>
+                    <th className="py-1 pl-4 font-medium">来源</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {[...costs]
+                    .sort((a, b) =>
+                      b.effective_date.localeCompare(a.effective_date),
+                    )
+                    .map((cost) => (
+                      <tr key={cost.id} className="border-t">
+                        <td className="py-1 tabular-nums">
+                          {cost.effective_date}
+                        </td>
+                        <td className="py-1 text-right tabular-nums">
+                          {cost.currency} {cost.cost}
+                        </td>
+                        <td className="py-1 pl-4">
+                          {costSourceLabel(cost.source_type)}
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
             ) : (
               <p>—</p>
             )}

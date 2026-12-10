@@ -6,14 +6,11 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { SearchInput } from "../search/SearchInput";
 import { searchLabels } from "../search/search";
-import {
-  CustomerBusinessHistory,
-  BusinessLink,
-} from "./CustomerBusinessHistory";
+import { CustomerBusinessHistory } from "./CustomerBusinessHistory";
+import { CustomerSummaryBar } from "./CustomerSummaryBar";
 import { CustomerDocuments } from "./CustomerDocuments";
 import {
   customerRpc,
-  money,
   type BusinessKind,
   type DocumentsResponse,
   type HistoryResponse,
@@ -84,48 +81,11 @@ export function Customer360({
   const summary = summaryQuery.data?.summary;
   return (
     <div className="ds-customer-detail space-y-5">
-      <div className="space-y-1">
-        <p>状态：{record.status === "inactive" ? "停用" : "启用"}</p>
-        <h2 className="text-2xl font-semibold">
-          {customer.name}
-          {customer.brand && ` · ${customer.brand}`}
-        </h2>
-        <p>
-          {customer.country || "国家未填写"} ·{" "}
-          {customer.contact || "主要联系人未填写"}
-        </p>
-        <p>
-          WhatsApp：{customer.whatsapp || "—"} · Email：{customer.email || "—"}
-        </p>
-        <p className="text-muted-foreground text-sm">
-          已成交客户档案 · 仅使用明确关联的业务记录
-        </p>
-      </div>
-      {summary && (
-        <section
-          aria-label="客户业务摘要"
-          className="rounded border bg-muted/30 p-3 space-y-2"
-        >
-          <p>
-            订单总数 {summary.order_count} · 进行中 {summary.in_progress} ·
-            已完成 {summary.completed}
-          </p>
-          <div className="flex flex-wrap gap-4">
-            {summary.totals.map((t) => (
-              <strong key={t.currency}>{money(t.amount, t.currency)}</strong>
-            ))}
-          </div>
-          <p className="text-xs text-muted-foreground">
-            累计订单金额按币种分别统计，包含草稿、不含取消或作废订单；不做汇率换算。归档记录保持可见。
-          </p>
-          {summary.latest && (
-            <p>
-              最近下单 {summary.latest.document_date} ·{" "}
-              <BusinessLink kind="order" record={summary.latest} />
-            </p>
-          )}
-        </section>
-      )}
+      <CustomerSummaryBar
+        record={record}
+        customer={customer}
+        summary={summary}
+      />
       <Tabs
         value={tab}
         onValueChange={(v) => {

@@ -78,7 +78,11 @@ it("groups Orders without per-Order requests and paginates server-side", async (
     .element(screen.getByRole("link", { name: "OD01", exact: true }))
     .toBeVisible();
   await expect
-    .element(screen.getByText("状态：停用", { exact: true }))
+    .element(
+      screen
+        .getByRole("region", { name: "客户摘要" })
+        .getByText("停用", { exact: true }),
+    )
     .toBeVisible();
   expect(
     rpc.mock.calls.filter((c) => c[0] === "romiku_customer_business_history"),

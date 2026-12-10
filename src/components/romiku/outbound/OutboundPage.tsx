@@ -1,3 +1,6 @@
+import { useSearchParams } from "react-router";
+import { Button } from "@/components/ui/button";
+import { OutboundBoard } from "./OutboundBoard";
 import { WorkflowPage, type WorkflowConfig } from "./WorkflowPage";
 import { ownerField } from "./WorkflowFields";
 import { RelatedRecords } from "./RelatedRecords";
@@ -102,4 +105,53 @@ const config: WorkflowConfig = {
     },
   ],
 };
-export const OutboundPage = () => <WorkflowPage config={config} />;
+export function OutboundPage() {
+  const [params, setParams] = useSearchParams();
+  const board = params.get("view") === "board";
+  const toggle = (next: boolean) =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        if (next) copy.set("view", "board");
+        else copy.delete("view");
+        return copy;
+      },
+      { replace: true },
+    );
+  const switcher = (
+    <div role="tablist" aria-label="外贸开发视图" className="flex gap-2">
+      <Button
+        role="tab"
+        aria-selected={!board}
+        variant={board ? "outline" : "default"}
+        onClick={() => toggle(false)}
+      >
+        列表
+      </Button>
+      <Button
+        role="tab"
+        aria-selected={board}
+        variant={board ? "default" : "outline"}
+        onClick={() => toggle(true)}
+      >
+        看板
+      </Button>
+    </div>
+  );
+  if (!board)
+    return (
+      <div className="space-y-3">
+        {switcher}
+        <WorkflowPage config={config} />
+      </div>
+    );
+  return (
+    <section className="ds-page space-y-4">
+      <div className="ds-page-heading flex flex-wrap items-center justify-between gap-2">
+        <h1 className="text-3xl font-semibold">外贸开发</h1>
+        {switcher}
+      </div>
+      <OutboundBoard />
+    </section>
+  );
+}

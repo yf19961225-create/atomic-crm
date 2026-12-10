@@ -6,6 +6,7 @@ import {
   Factory,
   FileText,
   Handshake,
+  Landmark,
   PackageCheck,
   ReceiptText,
   Search,
@@ -39,6 +40,7 @@ export const romikuNavigation: RomikuNavigationItem[] = [
   { icon: FileText, label: "报价单", path: "/quotes" },
   { icon: ReceiptText, label: "PI", path: "/pi" },
   { icon: Handshake, label: "订单", path: "/orders" },
+  { icon: Landmark, label: "收款", path: "/receivables" },
   { icon: Factory, label: "生产", path: "/production" },
   {
     icon: ShipWheel,

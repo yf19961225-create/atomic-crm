@@ -849,3 +849,66 @@ body:has(.romiku-ds) .ds-detail-drawer th {
   opacity: 1;
   color: var(--ds-blue);
 }
+
+/* Phones: list tables become one card per row, each cell labelled. */
+@media (max-width: 767px) {
+  /* Keep only the select-all cell of the header row. */
+  .ds-mobile-cards thead th:not(:first-child) {
+    display: none;
+  }
+  .ds-mobile-cards thead th:first-child {
+    display: block;
+  }
+  .ds-mobile-cards thead:not(:has(input)) {
+    display: none !important;
+  }
+  .ds-mobile-cards,
+  .ds-mobile-cards thead,
+  .ds-mobile-cards tbody,
+  .ds-mobile-cards tr {
+    display: block;
+    width: 100%;
+  }
+  .ds-mobile-cards tr {
+    position: relative;
+    padding: 10px 12px;
+    border-top: 1px solid var(--border);
+  }
+  .ds-mobile-cards tr:has(td[data-select]) {
+    padding-left: 40px;
+  }
+  .romiku-ds .ds-data-table table.ds-mobile-cards {
+    min-width: 0;
+  }
+  .ds-mobile-cards td {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    min-width: 0 !important;
+    max-width: none !important;
+    padding: 3px 0 !important;
+    text-align: right !important;
+    white-space: normal !important;
+  }
+  .ds-mobile-cards td[data-select] {
+    position: absolute;
+    top: 10px;
+    left: 12px;
+    padding: 0;
+  }
+  .ds-mobile-cards td[data-primary] {
+    font-size: 15px;
+    font-weight: 600;
+    text-align: left;
+  }
+  .ds-mobile-cards td[data-label]::before {
+    content: attr(data-label);
+    color: var(--muted-foreground);
+    font-size: 12px;
+    text-align: left;
+  }
+  .ds-mobile-cards td:last-child {
+    justify-content: flex-end;
+  }
+}

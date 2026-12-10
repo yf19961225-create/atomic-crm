@@ -12,6 +12,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Error } from "@/components/admin/error";
 import { RomikuPrimaryNavigation } from "./RomikuPrimaryNavigation";
+import { QuickJump } from "./QuickJump";
 import { romikuBrand } from "../branding/brand";
 
 export const RomikuLayout = ({ children }: { children: ReactNode }) => {
@@ -37,6 +38,7 @@ export const RomikuLayout = ({ children }: { children: ReactNode }) => {
               R
             </span>
           </Link>
+          <QuickJump />
         </SidebarHeader>
         <SidebarContent>
           <RomikuPrimaryNavigation />

@@ -21,6 +21,7 @@ import { romikuNavigation } from "./navigation";
 import { InquiryPage } from "../inquiries/InquiryPage";
 import { OutboundPage } from "../outbound/OutboundPage";
 import { CustomerPage } from "../customers/CustomerPage";
+import { ReceivablesPage } from "../payments/ReceivablesPage";
 import { QuoteList, QuoteDetail } from "../quotes/QuotePages";
 import { QuoteCreate } from "../quotes/QuoteCreate";
 import { PiList, PiCreate, PiDetail } from "../pi/PiPages";
@@ -63,6 +64,7 @@ const placeholderRoutes = romikuNavigation
       item.path !== "/website-inquiries" &&
       item.path !== "/outbound-development" &&
       item.path !== "/formal-customers" &&
+      item.path !== "/receivables" &&
       item.path !== "/quotes" &&
       item.path !== "/pi" &&
       item.path !== "/orders" &&
@@ -157,6 +159,11 @@ export const romikuRoutes = [
     key="/formal-customers"
     path="/formal-customers"
     element={<CustomerPage />}
+  />,
+  <Route
+    key="/receivables"
+    path="/receivables"
+    element={<ReceivablesPage />}
   />,
   <Route key="/suppliers" path="/suppliers" element={<SupplierList />} />,
   <Route

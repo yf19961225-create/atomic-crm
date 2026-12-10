@@ -14,6 +14,7 @@ import { RecordDelete } from "../shared/RecordDelete";
 import { SearchInput } from "../search/SearchInput";
 import { productionStatusChoices } from "../commercialLabels";
 import { productionDueDateLabel } from "./productionDueDate";
+import { ProductionDueHint, ProductionKpis } from "./ProductionKpis";
 import {
   readProductionOrderGroups,
   type ProductionGroupView,
@@ -109,6 +110,7 @@ export function ProductionOrderGroups() {
           </Link>
         </Button>
       </div>
+      {!orderId && <ProductionKpis />}
       <SearchInput
         label="搜索生产管理"
         value={input}
@@ -157,10 +159,6 @@ export function ProductionOrderGroups() {
           </Button>
         ))}
       </div>
-      <p className="text-sm text-muted-foreground">
-        按订单汇总全部可见生产子单；进度不含已取消子单。批量操作仅作用于勾选的生产子单。每批最多选择
-        100 张生产子单，可分批操作。
-      </p>
       <BulkActions
         kind="production"
         ids={selection.ids}
@@ -169,7 +167,7 @@ export function ProductionOrderGroups() {
       />
       {!!childRows.length && (
         <label className="flex items-center gap-2 text-sm">
-          {selection.header}全选当前页已加载的生产子单
+          {selection.header}全选当前页已加载的生产子单（每批最多选择 100 张）
         </label>
       )}
       {query.isPending && <p role="status">正在加载生产订单…</p>}
@@ -470,7 +468,7 @@ function ProductionListDue({ row }: { row: RaRecord }) {
     row.status === "received" ||
     row.status === "cancelled";
   return (
-    <div className="min-w-0">
+    <div className="flex min-w-0 flex-wrap items-center gap-1">
       {editing && !readOnly ? (
         <ProductionDueControls
           openCalendar
@@ -495,6 +493,7 @@ function ProductionListDue({ row }: { row: RaRecord }) {
                 : "设置交期"}
             </Button>
           )}
+          <ProductionDueHint due={row.factory_due_at} status={row.status} />
         </>
       )}
     </div>
