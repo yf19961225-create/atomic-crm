@@ -6,6 +6,7 @@ import type { SanityCatalogProduct } from "../products/sanityCatalogSource";
 import {
   commercialSearchPanelPosition,
   createItemSnapshot,
+  exactSkuMatch,
   ProductLibraryLookup,
   shouldImportProductSpecifications,
 } from "./ProductLibraryLookup";
@@ -290,6 +291,65 @@ describe("Product Library item snapshots", () => {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(onSelected.mock.calls[0]?.[0]?.sku).toBe("KEY-1");
   });
+  it("links the library product when leaving the box on its exact SKU", async () => {
+    // Arrange
+    const onSelected = vi.fn();
+    const onManualSku = vi.fn();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn((input: string) =>
+        Promise.resolve(
+          new Response(
+            JSON.stringify(
+              input.startsWith("/api/product-catalog")
+                ? {
+                    result: [
+                      {
+                        _id: "hidden",
+                        sku: "RNTC006",
+                        isPublished: false,
+                        name: { zh: "未上架磨头" },
+                      },
+                      {
+                        _id: "other",
+                        sku: "RNTC0061",
+                        isPublished: true,
+                        name: { zh: "相似产品" },
+                      },
+                    ],
+                  }
+                : { images: {}, powerSupplies: {} },
+            ),
+          ),
+        ),
+      ),
+    );
+    const screen = await render(
+      <div>
+        <ProductLibraryLookup
+          wideCommercial
+          onSelected={onSelected}
+          onManualSku={onManualSku}
+        />
+        <button type="button">离开搜索</button>
+      </div>,
+    );
+    await screen.getByLabelText("搜索 SKU 或产品").fill("rntc006");
+    await expect
+      .element(screen.getByRole("button", { name: /RNTC006 · 未上架磨头/ }))
+      .toBeVisible();
+    await expect.element(screen.getByText("未上架")).toBeVisible();
+
+    // Act
+    await screen.getByRole("button", { name: "离开搜索" }).click();
+
+    // Assert
+    await expect
+      .poll(() => onSelected.mock.calls[0]?.[0]?.product_snapshot?.name)
+      .toBe("未上架磨头");
+    expect(onManualSku).not.toHaveBeenCalled();
+  });
+
   it("anchors the results to input width and flips above near viewport bottom", () => {
     expect(
       commercialSearchPanelPosition(1654, 900, {
@@ -1150,4 +1210,27 @@ it("finishes selecting visible catalog results when optional website metadata st
     .toBe(1);
   expect(selected.mock.calls[0][0].sku).toBe("BOUNDED");
   vi.unstubAllGlobals();
+});
+
+describe("exactSkuMatch", () => {
+  const product = (id: string, sku: string) =>
+    ({ id, sku, skuSort: sku, isPublished: true }) as const;
+
+  it("finds the one product whose SKU is the typed text in any letter case", () => {
+    expect(
+      exactSkuMatch(
+        [product("a", "RNTC006"), product("b", "RNTC0061")],
+        " rntc006 ",
+      )?.id,
+    ).toBe("a");
+  });
+
+  it("does not guess between lookalikes or duplicates", () => {
+    expect(
+      exactSkuMatch([product("a", "RNTC-006")], "RNTC006"),
+    ).toBeUndefined();
+    expect(
+      exactSkuMatch([product("a", "MG03"), product("b", "mg03")], "MG03"),
+    ).toBeUndefined();
+  });
 });

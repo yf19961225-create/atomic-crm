@@ -230,3 +230,77 @@ it("refreshes stale empty recovery metadata on a new observer without resetting 
     .element(screen.getByRole("img").first())
     .toHaveAttribute("src", website);
 });
+
+it("looks up website images for all rows of a document in one request", async () => {
+  // Arrange
+  const fetcher = vi.fn((url: string) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify(
+          url.startsWith("/api/product-catalog")
+            ? { result: [] }
+            : { images: {} },
+        ),
+      ),
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+
+  // Act
+  const screen = await render(
+    <QueryClientProvider client={client}>
+      <OrderProductImage sku="RNTC006" imageUrl={null} />
+      <OrderProductImage sku="RNTC007" imageUrl={null} />
+      <OrderProductImage sku="MG03" imageUrl={null} />
+    </QueryClientProvider>,
+  );
+
+  // Assert
+  await expect.element(screen.getByText("暂无图片").nth(2)).toBeVisible();
+  const imageCalls = fetcher.mock.calls
+    .map(([url]) => String(url))
+    .filter((url) => url.startsWith("/api/product-images"));
+  expect(imageCalls).toEqual([
+    "/api/product-images?skus=RNTC006%2CRNTC007%2CMG03",
+  ]);
+});
+
+it("finds images of library products that are not published on the website", async () => {
+  // Arrange
+  // A same-origin file, so the image really loads in the test browser.
+  const catalogImage = `${window.location.origin}/romiku-wordmark.png`;
+  const fetcher = vi.fn((url: string) =>
+    Promise.resolve(
+      new Response(
+        JSON.stringify(
+          url.startsWith("/api/product-catalog")
+            ? url.includes("includeUnpublished=true")
+              ? {
+                  result: [
+                    {
+                      _id: "hidden",
+                      sku: "TCD071",
+                      isPublished: false,
+                      images: [{ url: catalogImage }],
+                    },
+                  ],
+                }
+              : { result: [] }
+            : { images: {} },
+        ),
+      ),
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+
+  // Act
+  const { screen } = await setup("TCD071", null);
+
+  // Assert
+  await expect
+    .element(screen.getByRole("img"))
+    .toHaveAttribute("src", catalogImage);
+});

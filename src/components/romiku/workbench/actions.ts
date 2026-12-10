@@ -1,5 +1,13 @@
 import type { RaRecord } from "ra-core";
 import type { SourceEvent } from "../calendar/aggregation";
+import { balanceDue, creditDays } from "../orders/creditTerms";
+
+/** Balance reminder date: the credit-term day once delivered, else the saved one. */
+const balanceDueAt = (order: RaRecord) => {
+  if (!creditDays(order)) return order.balance_due_at;
+  const due = balanceDue(order);
+  return due.kind === "date" && due.day ? `${due.day}T00:00:00+08:00` : null;
+};
 
 export const actionGroups = {
   website_new: "新网站询盘",
@@ -127,7 +135,7 @@ export function buildActions(data: ActionData, now = new Date()): Action[] {
       });
     // Only the current unpaid stage is actionable; totals remain unchanged.
     else
-      add(r, "romiku_orders", "balance", r.balance_due_at, {
+      add(r, "romiku_orders", "balance", balanceDueAt(r), {
         amount: Number(r.remaining_amount),
         currency: r.currency,
       });

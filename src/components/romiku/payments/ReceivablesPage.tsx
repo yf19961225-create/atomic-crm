@@ -1,4 +1,5 @@
 import { Link } from "react-router";
+import { creditDays } from "../orders/creditTerms";
 import { useDataProvider } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -92,8 +93,14 @@ function Tile({
 }
 
 function DueCell({ row, today }: { row: ReceivableRow; today: string }) {
-  if (!row.dueDay)
-    return <span className="text-muted-foreground">未设到期日</span>;
+  if (!row.dueDay) {
+    const days = row.part === "balance" ? creditDays(row.order) : null;
+    return (
+      <span className="text-muted-foreground">
+        {days ? `送货后 ${days} 天` : "未设到期日"}
+      </span>
+    );
+  }
   return (
     <span className="inline-flex flex-wrap items-center gap-1.5 tabular-nums">
       {shortDay(row.dueDay, today)}

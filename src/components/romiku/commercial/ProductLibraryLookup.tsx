@@ -199,6 +199,19 @@ function boundedWebsiteDetails(
   });
 }
 
+/**
+ * The one product whose SKU is exactly the typed text (ignoring letter case),
+ * or undefined when there is none or more than one.
+ */
+export function exactSkuMatch(products: SanityCatalogProduct[], text: string) {
+  const wanted = text.trim().toUpperCase();
+  if (!wanted) return undefined;
+  const matches = products.filter(
+    (product) => (product.sku ?? "").trim().toUpperCase() === wanted,
+  );
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 export function ProductLibraryLookup({
   sku = "",
   onSelected,
@@ -242,6 +255,8 @@ export function ProductLibraryLookup({
   const debounce = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const composing = useRef(false);
   const selecting = useRef(false);
+  /** Text whose exact SKU should be picked as soon as its search finishes. */
+  const pickWhenReady = useRef<string | null>(null);
   const detailsPending = useRef<
     ReturnType<typeof boundedWebsiteDetails> | undefined
   >(undefined);
@@ -293,6 +308,7 @@ export function ProductLibraryLookup({
     loadedImages.current.clear();
     setLocalizedPowerSupplies(new Map());
     detailsPending.current = undefined;
+    pickWhenReady.current = null;
     setActiveIndex(-1);
     setLoading(false);
     setSearchError(false);
@@ -321,8 +337,9 @@ export function ProductLibraryLookup({
     const current = () =>
       !controller.signal.aborted && generation.current === query.version;
     createSanityCatalogSource()
+      // Products not shown on the website are still in the CRM's library.
       .getPage(
-        { search: query.text, includeUnpublished: false },
+        { search: query.text, includeUnpublished: true },
         controller.signal,
       )
       .then(async (page) => {
@@ -332,6 +349,11 @@ export function ProductLibraryLookup({
         setProducts(page.products);
         setActiveIndex(page.products.length ? 0 : -1);
         setLoading(false);
+        if (pickWhenReady.current === query.text) {
+          pickWhenReady.current = null;
+          const exact = exactSkuMatch(page.products, query.text);
+          if (exact) void select(exact, page.products);
+        }
         // Text candidates do not wait for optional website image/packing metadata.
         const details = await pending.catch(() => undefined);
         if (current() && details) {
@@ -352,10 +374,13 @@ export function ProductLibraryLookup({
     if (activeIndex >= 0)
       optionRefs.current[activeIndex]?.scrollIntoView({ block: "nearest" });
   }, [activeIndex]);
-  const select = async (product: SanityCatalogProduct) => {
+  const select = async (
+    product: SanityCatalogProduct,
+    shown: SanityCatalogProduct[] = products,
+  ) => {
     if (
       selecting.current ||
-      !products.some((candidate) => candidate.id === product.id)
+      !shown.some((candidate) => candidate.id === product.id)
     )
       return;
     selecting.current = true;
@@ -445,7 +470,11 @@ export function ProductLibraryLookup({
       event.preventDefault();
       setActiveIndex((index) => Math.max(index - 1, 0));
     } else if (event.key === "Enter" && search.trim() !== query?.text) {
+      // Enter before results arrive: pick the exact SKU once they do.
       searchProducts(search, true);
+      pickWhenReady.current = search.trim();
+    } else if (event.key === "Enter" && loading) {
+      pickWhenReady.current = search.trim();
     } else if (event.key === "Enter" && activeIndex >= 0 && searchPanelOpen) {
       void select(products[activeIndex]);
     } else if (event.key === "Escape") {
@@ -532,6 +561,11 @@ export function ProductLibraryLookup({
                 <span className="min-w-0 flex-1 truncate whitespace-nowrap">
                   <strong>{product.sku}</strong> ·{" "}
                   {product.name?.zh ?? product.name?.en ?? "未命名产品"}
+                  {product.isPublished === false && (
+                    <span className="ml-2 text-xs text-muted-foreground">
+                      未上架
+                    </span>
+                  )}
                 </span>
               </button>
             </li>
@@ -570,7 +604,14 @@ export function ProductLibraryLookup({
         }}
         onKeyDown={handleInputKeyDown}
         onBlur={() => {
-          commitManualSku();
+          // Leaving the box on an exact library SKU links that product,
+          // instead of keeping only the typed text.
+          const exact =
+            !manualEntry && !loading && query?.text === search.trim()
+              ? exactSkuMatch(products, search)
+              : undefined;
+          if (exact) void select(exact);
+          else commitManualSku();
           if (!selecting.current) invalidateSearch();
           setSearchPanelOpen(false);
         }}

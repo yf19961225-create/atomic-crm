@@ -526,14 +526,17 @@ it("keeps actual catalog selections in row one and row two", async () => {
     )?.value;
   await screen.getByLabelText("搜索 SKU 或产品").first().fill("SUN002");
   expect(catalogFetch).not.toHaveBeenCalled();
+  // Enter on an exact library SKU links that product without a second click.
   await userEvent.keyboard("{Enter}");
-  await screen.getByText("SUN002", { exact: true }).click();
-  expect(sku(0)).toBe("SUN002");
+  await expect.poll(() => sku(0)).toBe("SUN002");
+  await expect.element(screen.getByRole("listbox")).not.toBeInTheDocument();
   await screen.getByRole("button", { name: "新增产品行" }).click();
   await screen.getByLabelText("搜索 SKU 或产品").last().fill("G02");
   await userEvent.keyboard("{Enter}");
-  await screen.getByText("G02", { exact: true }).click();
-  expect([sku(0), sku(1)]).toEqual(["SUN002", "G02"]);
+  await expect.poll(() => [sku(0), sku(1)]).toEqual(["SUN002", "G02"]);
+  await expect
+    .element(screen.getByLabelText("产品名称 G02"))
+    .toHaveValue("G02");
 });
 
 it("focuses the one trailing blank without marking the Quote dirty", async () => {

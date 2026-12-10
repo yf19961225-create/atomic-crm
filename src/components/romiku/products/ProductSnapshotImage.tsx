@@ -7,6 +7,56 @@ import {
   sanityProductImageUrls,
 } from "./websiteProductImages";
 
+/** Most SKUs the website image endpoint accepts in one request. */
+const WEBSITE_BATCH_SIZE = 50;
+let pendingSkus = new Map<
+  string,
+  Array<{ resolve: (url?: string) => void; reject: (e: unknown) => void }>
+>();
+let flushQueued = false;
+
+function flushWebsiteBatch() {
+  const batch = pendingSkus;
+  pendingSkus = new Map();
+  flushQueued = false;
+  const skus = [...batch.keys()];
+  for (let start = 0; start < skus.length; start += WEBSITE_BATCH_SIZE) {
+    const chunk = skus.slice(start, start + WEBSITE_BATCH_SIZE);
+    loadWebsiteProductDetails(
+      chunk.map((sku) => ({ id: sku, sku, skuSort: sku, isPublished: true })),
+    ).then(
+      (website) =>
+        chunk.forEach((sku) =>
+          batch
+            .get(sku)!
+            .forEach(({ resolve }) => resolve(website.images.get(sku))),
+        ),
+      (error) =>
+        chunk.forEach((sku) =>
+          batch.get(sku)!.forEach(({ reject }) => reject(error)),
+        ),
+    );
+  }
+}
+
+/**
+ * One website image lookup for every row that asks in the same moment, so a
+ * long document sends one request instead of one per row.
+ */
+function batchedWebsiteImage(sku: string) {
+  return new Promise<string | undefined>((resolve, reject) => {
+    pendingSkus.set(sku, [
+      ...(pendingSkus.get(sku) ?? []),
+      { resolve, reject },
+    ]);
+    if (!flushQueued) {
+      flushQueued = true;
+      // Rows mounted in the same render ask before this microtask runs.
+      queueMicrotask(flushWebsiteBatch);
+    }
+  });
+}
+
 type Props = { sku?: string | null; imageUrl: unknown; sizeClassName?: string };
 
 // Recovery is display-only. Never persist replacements into historical snapshots.
@@ -17,19 +67,16 @@ async function exactCandidates(sku: string, signal: AbortSignal) {
   if (signal.aborted) abort();
   const timeout = setTimeout(abort, 8_000);
   try {
-    const [catalog, website] = await Promise.all([
+    const [catalog, websiteUrl] = await Promise.all([
+      // Unpublished products still belong to the CRM's own library.
       createSanityCatalogSource()
-        .getPage({ search: sku, includeUnpublished: false }, controller.signal)
+        .getPage({ search: sku, includeUnpublished: true }, controller.signal)
         .catch(() => undefined),
-      loadWebsiteProductDetails(
-        [{ id: sku, sku, skuSort: sku, isPublished: true }],
-        controller.signal,
-      ).catch(() => undefined),
+      batchedWebsiteImage(sku).catch(() => undefined),
     ]);
     // Normalized search is only discovery. Identity must be exact and unambiguous.
     const matches =
       catalog?.products.filter((product) => product.sku === sku) ?? [];
-    const websiteUrl = website?.images.get(sku);
     return {
       candidates: sanityProductImageUrls([
         ...(matches.length === 1 ? (matches[0].images ?? []) : []),
