@@ -186,10 +186,6 @@
           "type": "registry:component"
         },
         {
-          "path": "src/components/atomic-crm/root/useMobileAdmin.ts",
-          "type": "registry:component"
-        },
-        {
           "path": "src/components/atomic-crm/root/useConfigurationLoader.ts",
           "type": "registry:component"
         },
@@ -235,10 +231,6 @@
         },
         {
           "path": "src/components/atomic-crm/providers/fakerest/authProvider.ts",
-          "type": "registry:component"
-        },
-        {
-          "path": "src/components/atomic-crm/providers/fakerest/atomicDocuments.ts",
           "type": "registry:component"
         },
         {
@@ -924,18 +916,6 @@
         {
           "path": "src/hooks/simple-form-iterator-context.tsx",
           "type": "registry:hook"
-        },
-        {
-          "path": "src/hooks/mobile-breakpoint.ts",
-          "type": "registry:hook"
-        },
-        {
-          "path": "src/lib/userDisplayName.ts",
-          "type": "registry:lib"
-        },
-        {
-          "path": "src/lib/userDisplayName.test.ts",
-          "type": "registry:lib"
         },
         {
           "path": "src/lib/toSlug.ts",

@@ -64,8 +64,7 @@ export const createProductSupplierManagementClient = (
 ) => {
   const call = async (name: string, args: Record<string, unknown>) => {
     const { data, error } = await rpc(name, args);
-    if (error)
-      throw new ProductSupplierActionError("NETWORK_ERROR", error.message);
+    if (error) throw new ProductSupplierActionError("NETWORK_ERROR", error.message);
     const result = data as RpcResult | null;
     if (!result || result.ok !== true)
       throw new ProductSupplierActionError(
@@ -91,11 +90,7 @@ export const createProductSupplierManagementClient = (
         reference_date: value.referenceDate ?? null,
         notes: value.notes ?? null,
       }),
-    replace: (
-      sourceRelationId: string,
-      targetSupplierId: string,
-      preferred: boolean,
-    ) =>
+    replace: (sourceRelationId: string, targetSupplierId: string, preferred: boolean) =>
       call("romiku_replace_product_supplier", {
         source_relation_id: sourceRelationId,
         target_supplier_id: targetSupplierId,
@@ -103,11 +98,7 @@ export const createProductSupplierManagementClient = (
       }),
     remove: (relationId: string) =>
       call("romiku_delete_product_supplier", { relation_id: relationId }),
-    previewBulk: (
-      products: BulkProduct[],
-      supplierIds: string[],
-      preferredId: string | null,
-    ) =>
+    previewBulk: (products: BulkProduct[], supplierIds: string[], preferredId: string | null) =>
       call("romiku_preview_bulk_product_suppliers", {
         products,
         supplier_ids: supplierIds,

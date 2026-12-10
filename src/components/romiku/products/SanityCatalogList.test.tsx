@@ -9,29 +9,29 @@ const loadOverlay = vi.hoisted(() => vi.fn());
 const loadWebsiteImages = vi.hoisted(() => vi.fn());
 
 const FakeDrawer = ({
-  open,
-  imageCandidates,
-}: {
-  open: boolean;
-  imageCandidates?: string[];
-}) => {
-  const [index, setIndex] = useState(0);
-  return open ? (
-    <>
-      <p>产品 Drawer 已打开</p>
-      {imageCandidates?.[index] ? (
-        <img alt="Drawer 产品图片" src={imageCandidates[index]} />
-      ) : (
-        <p>Drawer 暂无产品图片</p>
-      )}
-      {imageCandidates?.[index] && (
-        <button onClick={() => setIndex((value) => value + 1)}>
-          模拟图片加载失败
-        </button>
-      )}
-    </>
-  ) : null;
-};
+    open,
+    imageCandidates,
+  }: {
+    open: boolean;
+    imageCandidates?: string[];
+  }) => {
+    const [index, setIndex] = useState(0);
+    return open ? (
+      <>
+        <p>产品 Drawer 已打开</p>
+        {imageCandidates?.[index] ? (
+          <img alt="Drawer 产品图片" src={imageCandidates[index]} />
+        ) : (
+          <p>Drawer 暂无产品图片</p>
+        )}
+        {imageCandidates?.[index] && (
+          <button onClick={() => setIndex((value) => value + 1)}>
+            模拟图片加载失败
+          </button>
+        )}
+      </>
+    ) : null;
+  };
 
 vi.mock("./sanityCatalogSource", () => ({
   createSanityCatalogSource: () => ({ getPage }),
@@ -79,14 +79,7 @@ describe("SanityCatalogList", () => {
   it("renders the compact procurement columns returned for the catalog page", async () => {
     getPage.mockResolvedValue({ products: [product()] });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByRole("cell", { name: "RMK-100", exact: true }))
@@ -133,14 +126,7 @@ describe("SanityCatalogList", () => {
       ],
     });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByRole("cell", { name: "—", exact: true }).first())
@@ -152,59 +138,27 @@ describe("SanityCatalogList", () => {
 
   it("selects only loaded products and clears selection when paging", async () => {
     getPage
-      .mockResolvedValueOnce({
-        products: [product()],
-        nextCursor: { skuSort: "RMK-100", id: "sanity-1" },
-      })
-      .mockResolvedValueOnce({
-        products: [
-          product({ id: "sanity-2", sku: "RMK-200", skuSort: "RMK-200" }),
-        ],
-      })
-      .mockResolvedValue({
-        products: [product()],
-        nextCursor: { skuSort: "RMK-100", id: "sanity-1" },
-      });
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
-    await expect
-      .element(screen.getByRole("cell", { name: "RMK-100", exact: true }))
-      .toBeVisible();
+      .mockResolvedValueOnce({ products: [product()], nextCursor: { skuSort: "RMK-100", id: "sanity-1" } })
+      .mockResolvedValueOnce({ products: [product({ id: "sanity-2", sku: "RMK-200", skuSort: "RMK-200" })] })
+      .mockResolvedValue({ products: [product()], nextCursor: { skuSort: "RMK-100", id: "sanity-1" } });
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
+    await expect.element(screen.getByRole("cell", { name: "RMK-100", exact: true })).toBeVisible();
     await screen.getByLabelText("全选当前页面").click();
     await expect.element(screen.getByText("已选择 1 个产品")).toBeVisible();
     await screen.getByRole("button", { name: "下一页" }).click();
-    await expect
-      .element(screen.getByRole("cell", { name: "RMK-200", exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("cell", { name: "RMK-200", exact: true })).toBeVisible();
     expect(screen.getByText("已选择 1 个产品")).not.toBeInTheDocument();
     await screen.getByLabelText("选择 RMK-200").click();
     await expect.element(screen.getByText("已选择 1 个产品")).toBeVisible();
     await screen.getByRole("button", { name: "上一页" }).click();
-    await expect
-      .element(screen.getByRole("cell", { name: "RMK-100", exact: true }))
-      .toBeVisible();
+    await expect.element(screen.getByRole("cell", { name: "RMK-100", exact: true })).toBeVisible();
     expect(screen.getByText("已选择 1 个产品")).not.toBeInTheDocument();
   });
 
   it("keeps manual search and clears selection when a new search is submitted", async () => {
     getPage.mockResolvedValue({ products: [product()] });
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
-    await expect
-      .element(screen.getByRole("cell", { name: "RMK-100", exact: true }))
-      .toBeVisible();
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
+    await expect.element(screen.getByRole("cell", { name: "RMK-100", exact: true })).toBeVisible();
     await screen.getByLabelText("选择 RMK-100").click();
     await expect.element(screen.getByText("已选择 1 个产品")).toBeVisible();
     const input = screen.getByRole("searchbox", { name: "搜索产品" });
@@ -218,14 +172,7 @@ describe("SanityCatalogList", () => {
   it("shows a Chinese error message when the read-only catalog request fails", async () => {
     getPage.mockRejectedValue(new Error("Sanity unavailable"));
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByText("产品目录暂时无法加载。"))
@@ -252,14 +199,7 @@ describe("SanityCatalogList", () => {
       ]),
     );
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByRole("cell", { name: "华东供应商 +1" }))
@@ -268,9 +208,7 @@ describe("SanityCatalogList", () => {
       .element(screen.getByRole("cell", { name: "30", exact: true }))
       .toBeVisible();
     await expect
-      .element(
-        screen.getByRole("cell", { name: "50 × 40 × 30 cm", exact: true }),
-      )
+      .element(screen.getByRole("cell", { name: "50 × 40 × 30 cm", exact: true }))
       .toBeVisible();
     await expect
       .element(screen.getByRole("cell", { name: "0.060 m³", exact: true }))
@@ -289,14 +227,7 @@ describe("SanityCatalogList", () => {
       new Map([["sanity-1", { supplierCount: 0 }]]),
     );
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByRole("cell", { name: "RMK-100", exact: true }))
@@ -310,14 +241,7 @@ describe("SanityCatalogList", () => {
     getPage.mockResolvedValue({ products: [product()] });
     loadOverlay.mockRejectedValue(new Error("Supabase unavailable"));
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByRole("cell", { name: "RMK-100", exact: true }))
@@ -330,14 +254,7 @@ describe("SanityCatalogList", () => {
   it("opens the product drawer when a catalog row is clicked", async () => {
     getPage.mockResolvedValue({ products: [product()] });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await screen.getByRole("cell", { name: "RMK-100", exact: true }).click();
     await expect.element(screen.getByText("产品 Drawer 已打开")).toBeVisible();
@@ -358,14 +275,7 @@ describe("SanityCatalogList", () => {
       ],
     });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await screen.getByRole("cell", { name: "005", exact: true }).click();
     await expect
@@ -377,31 +287,36 @@ describe("SanityCatalogList", () => {
   it("falls back to Sanity when the matching website image fails", async () => {
     const website = new URL("/appIcon/152.png", location.href).href;
     const sanity = new URL("/appIcon/144.png", location.href).href;
-    loadWebsiteImages.mockResolvedValue(new Map([["sanity-1", website]]));
+    loadWebsiteImages.mockResolvedValue(
+      new Map([["sanity-1", website]]),
+    );
     getPage.mockResolvedValue({
       products: [
         product({
           sku: "005",
-          images: [{ url: sanity }],
+          images: [
+            { url: sanity },
+          ],
         }),
       ],
     });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     const image = screen.getByRole("img", { name: "005 图片" });
-    await expect.element(image).toHaveAttribute("src", website);
+    await expect
+      .element(image)
+      .toHaveAttribute(
+        "src",
+        website,
+      );
     image.element().dispatchEvent(new Event("error"));
     await expect
       .element(screen.getByRole("img", { name: "005 图片" }))
-      .toHaveAttribute("src", sanity);
+      .toHaveAttribute(
+        "src",
+        sanity,
+      );
   });
 
   it("passes the next same-SKU image into the open drawer after its website image fails", async () => {
@@ -411,14 +326,7 @@ describe("SanityCatalogList", () => {
     getPage.mockResolvedValue({
       products: [product({ images: [{ url: primary }] })],
     });
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
     await screen.getByRole("cell", { name: "RMK-100", exact: true }).click();
     await expect
       .element(screen.getByRole("img", { name: "Drawer 产品图片" }))
@@ -432,19 +340,10 @@ describe("SanityCatalogList", () => {
   it("uses the same Chinese placeholder when a product has no image URL", async () => {
     getPage.mockResolvedValue({ products: [product({ images: undefined })] });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
-      .element(
-        screen.getByRole("cell", { name: "暂无图片", exact: true }).first(),
-      )
+      .element(screen.getByRole("cell", { name: "暂无图片", exact: true }).first())
       .toBeVisible();
   });
 
@@ -452,14 +351,7 @@ describe("SanityCatalogList", () => {
     const first = product({ id: "first", sku: "001", skuSort: "001" });
     getPage.mockResolvedValue({ products: [first] });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     const input = screen.getByRole("searchbox", { name: "搜索产品" });
     for (const value of ["0", "00", "001"]) await input.fill(value);
@@ -487,14 +379,7 @@ describe("SanityCatalogList", () => {
           })
         : Promise.resolve({ products: [first] }),
     );
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
     await expect
       .element(screen.getByRole("cell", { name: "OLD", exact: true }))
       .toBeVisible();
@@ -529,14 +414,7 @@ describe("SanityCatalogList", () => {
       products: [product({ sku: "005", skuSort: "005" })],
     });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await screen.getByRole("searchbox", { name: "搜索产品" }).fill("005");
     expect(getPage).toHaveBeenCalledTimes(1);
@@ -559,14 +437,7 @@ describe("SanityCatalogList", () => {
     );
     getPage.mockResolvedValue({ products });
 
-    const screen = await render(
-      <SanityCatalogList
-        catalogSource={{ getPage }}
-        overlayLoader={loadOverlay}
-        imageLoader={loadWebsiteImages}
-        DrawerComponent={FakeDrawer}
-      />,
-    );
+    const screen = await render(<SanityCatalogList catalogSource={{ getPage }} overlayLoader={loadOverlay} imageLoader={loadWebsiteImages} DrawerComponent={FakeDrawer} />);
 
     await expect
       .element(screen.getByRole("cell", { name: "SKU-0050", exact: true }))

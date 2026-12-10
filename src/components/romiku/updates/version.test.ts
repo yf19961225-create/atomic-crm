@@ -220,13 +220,9 @@ it("checks the target HTML before navigating to a cache-unique app shell", async
     undefined,
   );
   const target = "b".repeat(40);
-  const fetch = vi
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(
-      new Response(
-        `<html><head><meta name="crm-build" content="${target}"></head></html>`,
-      ),
-    );
+  const fetch = vi.spyOn(globalThis, "fetch").mockResolvedValue(
+    new Response(`<html><head><meta name="crm-build" content="${target}"></head></html>`),
+  );
   const navigate = vi.fn();
   await refreshApp(() => true, navigate, target);
   expect(fetch).toHaveBeenCalledWith(
@@ -248,14 +244,8 @@ it("warms the PWA start URL with the verified shell before navigating", async ()
   const put = vi.fn(async (_request: RequestInfo, _response: Response) => {
     events.push("cache root");
   });
-  vi.spyOn(window.caches, "open").mockResolvedValue({
-    put,
-  } as unknown as Cache);
-  await refreshApp(
-    () => true,
-    () => events.push("navigate"),
-    target,
-  );
+  vi.spyOn(window.caches, "open").mockResolvedValue({ put } as unknown as Cache);
+  await refreshApp(() => true, () => events.push("navigate"), target);
   expect(events).toEqual(["cache root", "navigate"]);
   expect(put.mock.calls[0]?.[0]).toBe("/");
   expect(await put.mock.calls[0]?.[1]?.text()).toContain(target);
@@ -314,11 +304,7 @@ it("verifies the shell and navigates without waiting for worker activation", asy
       },
     },
   } as unknown as ServiceWorkerRegistration);
-  await refreshApp(
-    () => true,
-    () => events.push("navigate"),
-    target,
-  );
+  await refreshApp(() => true, () => events.push("navigate"), target);
   expect(events).toEqual(["shell verified", "navigate"]);
 });
 
@@ -334,11 +320,7 @@ it("starts the verified navigation before a waiting worker can replace the PWA p
   vi.spyOn(navigator.serviceWorker, "getRegistration").mockResolvedValue({
     waiting: { postMessage: () => events.push("skip waiting") },
   } as unknown as ServiceWorkerRegistration);
-  await refreshApp(
-    () => true,
-    () => events.push("navigate"),
-    target,
-  );
+  await refreshApp(() => true, () => events.push("navigate"), target);
   expect(events[0]).toBe("navigate");
 });
 
