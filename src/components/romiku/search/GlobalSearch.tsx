@@ -1,5 +1,6 @@
 import { statusLabel } from "../shared/workflowStatus";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { statusTone } from "../shared/statusTone";
 import { Link, useSearchParams } from "react-router";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -73,7 +74,10 @@ function GroupResults({ group, query }: { group: SearchGroup; query: string }) {
                 {item.title}
               </Link>
               {item.status && (
-                <span className="ml-2 rounded bg-muted px-2 text-xs">
+                <span
+                  className="ml-2"
+                  data-status-tone={statusTone(item.status)}
+                >
                   {statusLabel(group.resource_type, item.status)}
                 </span>
               )}
@@ -110,6 +114,13 @@ export function GlobalSearch() {
   const [params, setParams] = useSearchParams();
   const [value, setValue] = useState(params.get("q") || "");
   const [query, setQuery] = useState(params.get("q")?.trim() || "");
+  const urlQuery = params.get("q")?.trim() || "";
+  // A search started from the quick-jump box while already on this page.
+  useEffect(() => {
+    if (!urlQuery) return;
+    setValue(urlQuery);
+    setQuery(urlQuery);
+  }, [urlQuery]);
   const result = useQuery({
     queryKey: ["romiku-search", "global", query],
     enabled: !!query,
