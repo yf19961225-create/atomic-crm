@@ -270,7 +270,8 @@ it("looks up website images for all rows of a document in one request", async ()
 
 it("finds images of library products that are not published on the website", async () => {
   // Arrange
-  const catalogImage = "https://example.invalid/hidden-product.png";
+  // A same-origin file, so the image really loads in the test browser.
+  const catalogImage = `${window.location.origin}/romiku-wordmark.png`;
   const fetcher = vi.fn((url: string) =>
     Promise.resolve(
       new Response(
