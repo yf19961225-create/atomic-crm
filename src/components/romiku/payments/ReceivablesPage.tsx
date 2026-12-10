@@ -194,7 +194,7 @@ export function ReceivablesPage() {
         </p>
       )}
       <div className="ds-table-scroll overflow-auto rounded-xl border bg-card">
-        <table className="w-full text-left text-sm">
+        <table className="ds-mobile-cards w-full text-left text-sm">
           <thead>
             <tr className="text-muted-foreground">
               <th className="p-3 font-medium">客户</th>
@@ -211,8 +211,10 @@ export function ReceivablesPage() {
               const amount = formatMoney(row.currency, row.outstanding);
               return (
                 <tr key={row.id} className="border-t">
-                  <td className="p-3">{row.customer}</td>
-                  <td className="p-3">
+                  <td className="p-3" data-primary>
+                    {row.customer}
+                  </td>
+                  <td className="p-3" data-label="订单">
                     <Link
                       className="font-semibold text-primary"
                       to={`/orders/${row.id}`}
@@ -220,16 +222,19 @@ export function ReceivablesPage() {
                       {String(row.order.document_number || "未编号订单")}
                     </Link>
                   </td>
-                  <td className="p-3">
+                  <td className="p-3" data-label="款项">
                     {row.part === "deposit" ? "定金" : "尾款"}
                   </td>
-                  <td className="p-3 text-right font-semibold tabular-nums text-[#b8480f]">
+                  <td
+                    className="p-3 text-right font-semibold tabular-nums text-[#b8480f]"
+                    data-label="待收"
+                  >
                     {amount}
                   </td>
-                  <td className="p-3 text-right tabular-nums">
+                  <td className="p-3 text-right tabular-nums" data-label="已收">
                     {formatMoney(row.currency, row.received)}
                   </td>
-                  <td className="p-3">
+                  <td className="p-3" data-label="到期">
                     <DueCell row={row} today={today} />
                   </td>
                   <td className="p-3">

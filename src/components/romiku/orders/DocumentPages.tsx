@@ -272,7 +272,7 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
         </p>
       )}
       <div className="ds-data-table overflow-auto rounded border">
-        <table className="w-full text-left text-sm">
+        <table className="ds-mobile-cards w-full text-left text-sm">
           <thead className="bg-muted">
             <tr>
               <th className="p-3">{selection.header}</th>
@@ -314,8 +314,10 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
           <tbody>
             {data.map((record) => (
               <tr className="border-t" key={record.id}>
-                <td className="p-3">{selection.checkbox(record)}</td>
-                <td className="p-3">
+                <td className="p-3" data-select>
+                  {selection.checkbox(record)}
+                </td>
+                <td className="p-3" data-primary>
                   <Link
                     className="underline"
                     to={`${config.path}/${record.id}`}
@@ -326,13 +328,15 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                     <span className="ml-2 text-muted-foreground">已归档</span>
                   )}
                 </td>
-                <td className="p-3">{record.counterparty_snapshot?.name}</td>
+                <td className="p-3" data-label="采购方">
+                  {record.counterparty_snapshot?.name}
+                </td>
                 {kind !== "order" && (
-                  <td className="p-3">
+                  <td className="p-3" data-label="来源">
                     <DocumentSources record={record} />
                   </td>
                 )}
-                <td className="p-3">
+                <td className="p-3" data-label="状态">
                   {record.status === "voided" ? (
                     <span>已作废</span>
                   ) : (
@@ -350,18 +354,27 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                   )}
                 </td>
                 {kind === "order" && (
-                  <td className="p-3 whitespace-nowrap">
+                  <td className="p-3 whitespace-nowrap" data-label="交期">
                     <InlineOrderDeliveryDate record={record} />
                   </td>
                 )}
-                <td className="p-3 whitespace-nowrap tabular-nums">
+                <td
+                  className="p-3 whitespace-nowrap tabular-nums"
+                  data-label="日期"
+                >
                   {record.document_date}
                 </td>
-                <td className="p-3 text-right whitespace-nowrap tabular-nums">
+                <td
+                  className="p-3 text-right whitespace-nowrap tabular-nums"
+                  data-label="合计"
+                >
                   {formatMoney(record.currency, record.total)}
                 </td>
                 {kind === "order" && (
-                  <td className="p-3 text-right whitespace-nowrap">
+                  <td
+                    className="p-3 text-right whitespace-nowrap"
+                    data-label="待收款"
+                  >
                     <OrderRemaining record={record} />
                   </td>
                 )}
