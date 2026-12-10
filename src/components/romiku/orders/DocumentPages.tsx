@@ -50,6 +50,7 @@ import {
 import { quoteTotals } from "../quotes/quoteWorkflow";
 import { OrderPayments } from "../payments/OrderPayments";
 import { DocumentConversion } from "./DocumentConversion";
+import { OrderFlowChain, OrderSummaryBar } from "./OrderOverview";
 import {
   createDocument,
   documentConfig,
@@ -804,286 +805,191 @@ function DocumentEditor({
       ],
     },
   ];
-  return (
-    <section className={"ds-order-editor ds-page space-y-4"}>
-      <AtomicSaveRecovery kind={kind} documentId={String(record.id)} />
-      <Link
-        className="underline"
-        to={config.path}
-        onClick={(event) => {
-          if (confirmDiscard()) return;
-          event.preventDefault();
-        }}
-      >
-        返回{config.plural}
-      </Link>
-      <div className="ds-page-heading flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold">
-            {documentTitle(record, `草稿${config.label}`)}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            正式编号：{record.document_number || "—"}
-          </p>
+  const editActions = (
+    <>
+      {session.editing ? (
+        <div className="flex gap-2">
+          <Button
+            type="button"
+            disabled={busy || !!recoveredSave}
+            onClick={() => void save()}
+          >
+            保存
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={busy}
+            onClick={session.cancel}
+          >
+            取消
+          </Button>
         </div>
-        <div className="flex items-center gap-2">
-          {session.editing ? (
-            <div className="flex gap-2">
-              <Button
-                type="button"
-                disabled={busy || !!recoveredSave}
-                onClick={() => void save()}
-              >
-                保存
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={session.cancel}
-              >
-                取消
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              disabled={!itemsReady}
-              onClick={session.start}
-            >
-              编辑
-            </Button>
-          )}
-          <RecordDelete
-            kind={kind}
-            id={String(record.id)}
-            label={String(record.document_number)}
-            redirectTo={config.path}
-            disabled={busy || session.editing}
-          />
+      ) : (
+        <Button type="button" disabled={!itemsReady} onClick={session.start}>
+          编辑
+        </Button>
+      )}
+    </>
+  );
+  const deleteAction = (
+    <RecordDelete
+      kind={kind}
+      id={String(record.id)}
+      label={String(record.document_number)}
+      redirectTo={config.path}
+      disabled={busy || session.editing}
+    />
+  );
+  const backLink = (
+    <Link
+      className="underline"
+      to={config.path}
+      onClick={(event) => {
+        if (confirmDiscard()) return;
+        event.preventDefault();
+      }}
+    >
+      {kind === "order" ? "← " : ""}返回{config.plural}
+    </Link>
+  );
+  const headerErrorNotice = headerError && (
+    <p role="alert">
+      单据数据刷新失败，当前修改已保留。
+      <Button type="button" variant="outline" onClick={() => void onSaved()}>
+        重试加载单据
+      </Button>
+    </p>
+  );
+  const missingCodesNotice = kind === "order" &&
+    !session.editing &&
+    missingCodeRows.length > 0 && (
+      <div className="space-y-2" role="alert">
+        <p>
+          第 {missingCodeRows.join("、")} 行缺少客户货号；导出后对应的 ITEM.NO
+          将留空。
+        </p>
+        <div className="flex gap-2">
+          <Button type="button" onClick={() => void exportOrder(true)}>
+            仍要导出（留空）
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setMissingCodeRows([])}
+          >
+            取消导出
+          </Button>
         </div>
       </div>
-
-      {headerError && (
-        <p role="alert">
-          单据数据刷新失败，当前修改已保留。
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => void onSaved()}
-          >
-            重试加载单据
-          </Button>
-        </p>
-      )}
-      <DocumentSources record={record} />
-      {kind === "order" && !session.editing && (
-        <OrderCustomerArchive record={record} />
-      )}
-      {kind === "order" && (
-        <div className="flex gap-4">
-          <Link className="underline" to={`/production?order=${record.id}`}>
-            生产单
-          </Link>
-          <Link
-            className="underline"
-            to={`/packing-shipping?order=${record.id}`}
-          >
-            装箱单
-          </Link>
-          <Button
-            type="button"
-            variant="outline"
-            disabled={session.editing || !itemsReady}
-            onClick={() => void exportOrder()}
-          >
-            导出 XLSX
-          </Button>
-          <Button type="button" variant="outline" disabled>
-            导出 PDF（暂停）
-          </Button>
-        </div>
-      )}
-      {kind === "order" && !session.editing && missingCodeRows.length > 0 && (
-        <div className="space-y-2" role="alert">
-          <p>
-            第 {missingCodeRows.join("、")} 行缺少客户货号；导出后对应的 ITEM.NO
-            将留空。
-          </p>
-          <div className="flex gap-2">
-            <Button type="button" onClick={() => void exportOrder(true)}>
-              仍要导出（留空）
-            </Button>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setMissingCodeRows([])}
-            >
-              取消导出
-            </Button>
-          </div>
-        </div>
-      )}
-      {kind === "pi" && (
-        <div className="flex gap-4">
-          <DocumentConversion
-            source="pi"
-            sourceId={String(record.id)}
-            expectedSourceRevision={Number(record.revision)}
-          />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={session.editing || !itemsReady}
-            onClick={() => void exportPi()}
-          >
-            导出 XLSX
-          </Button>
-        </div>
-      )}
-      <p className="text-muted-foreground text-sm">
-        修改仅应用于此{config.label}的快照；来源单据保留原始值。
-      </p>
-      <StatusHistoryPanel resourceType={kind} resourceId={String(record.id)} />
-      <ProductLanguageSelector
-        value={session.values.document_language}
-        editable={session.editing}
-        items={session.items}
-        onChange={(language, nextItems) => {
-          session.setValues({ ...session.values, document_language: language });
-          if (nextItems) session.setItems(nextItems);
-        }}
-      />
-      <DocumentHeaderSummary
-        kind={kind}
-        editable={session.editing}
+    );
+  const languageSelector = (
+    <ProductLanguageSelector
+      value={session.values.document_language}
+      editable={session.editing}
+      items={session.items}
+      onChange={(language, nextItems) => {
+        session.setValues({ ...session.values, document_language: language });
+        if (nextItems) session.setItems(nextItems);
+      }}
+    />
+  );
+  const headerSummary = (
+    <DocumentHeaderSummary
+      kind={kind}
+      editable={session.editing}
+      values={session.values}
+      onChange={session.setValues}
+    />
+  );
+  const exportDetails =
+    kind === "order" ? (
+      <OrderExportDetails
         values={session.values}
+        editable={session.editing}
         onChange={session.setValues}
       />
-      {kind === "order" && !session.editing && (
-        <>
-          <OrderProductionInstructions id={record.id} />
-          <OrderProductionPanel order={record} />
-        </>
-      )}
-      {kind === "order" && (
-        <OrderExportDetails
+    ) : (
+      <PiExportDetails
+        values={session.values}
+        editable={session.editing}
+        onChange={session.setValues}
+      />
+    );
+  const financialSummary = items.error ? (
+    <p role="alert">
+      无法加载产品项或合计。{" "}
+      <Button data-document-read-control onClick={() => items.refetch()}>
+        重试
+      </Button>
+    </p>
+  ) : items.isPending ? (
+    <p>正在加载合计…</p>
+  ) : (
+    <DocumentFinancialSummary
+      editable={session.editing}
+      items={session.items}
+      values={session.values}
+      onChange={session.setValues}
+    />
+  );
+  const depositSummary = !items.error && !items.isPending && (
+    <DepositBalanceSummary
+      editable={session.editing}
+      total={totals.total}
+      currency={String(session.values.currency || "USD")}
+      values={session.values}
+      onChange={session.setValues}
+    />
+  );
+  const lineItems = items.data && (
+    <CommercialLineItemsTable
+      kind={kind}
+      documentId={String(record.id)}
+      items={session.items}
+      currency={String(session.values.currency)}
+      documentLanguage={documentLanguage(session.values.document_language)}
+      onChanged={items.refetch}
+      editable={session.editing}
+      onItemsChange={session.setItems}
+      onBlankRowsDirtyChange={session.setBlankRowsDirty}
+      orderCustomerCodeVisible={
+        kind === "order" &&
+        orderCustomerCodeVisible(session.values.terms_snapshot, session.items)
+      }
+      onOrderCustomerCodeVisibleChange={(visible) => {
+        const terms = session.values.terms_snapshot as
+          | Record<string, unknown>
+          | undefined;
+        session.setValues({
+          ...session.values,
+          terms_snapshot: withOrderExportSnapshot(terms, {
+            ...orderExportSnapshot(terms),
+            customer_code_visible: visible,
+          }),
+        });
+      }}
+    />
+  );
+  const fieldForm = (fields: Field[]) => (
+    <form
+      className="space-y-4"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void save();
+      }}
+    >
+      <fieldset disabled={busy || !session.editing} className="space-y-4">
+        <WorkflowFields
+          fields={fields}
           values={session.values}
-          editable={session.editing}
           onChange={session.setValues}
         />
-      )}
-      {kind === "pi" && (
-        <PiExportDetails
-          values={session.values}
-          editable={session.editing}
-          onChange={session.setValues}
-        />
-      )}
-      {items.error ? (
-        <p role="alert">
-          无法加载产品项或合计。{" "}
-          <Button data-document-read-control onClick={() => items.refetch()}>
-            重试
-          </Button>
-        </p>
-      ) : items.isPending ? (
-        <p>正在加载合计…</p>
-      ) : (
-        <DocumentFinancialSummary
-          editable={session.editing}
-          items={session.items}
-          values={session.values}
-          onChange={session.setValues}
-        />
-      )}
-      {!items.error && !items.isPending && (
-        <DepositBalanceSummary
-          editable={session.editing}
-          total={totals.total}
-          currency={String(session.values.currency || "USD")}
-          values={session.values}
-          onChange={session.setValues}
-        />
-      )}
-      <Tabs defaultValue="items" className="space-y-4">
-        <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="items">产品项</TabsTrigger>
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.name} value={tab.name}>
-              {tab.name}
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        <TabsContent value="items">
-          {items.data && (
-            <CommercialLineItemsTable
-              kind={kind}
-              documentId={String(record.id)}
-              items={session.items}
-              currency={String(session.values.currency)}
-              documentLanguage={documentLanguage(
-                session.values.document_language,
-              )}
-              onChanged={items.refetch}
-              editable={session.editing}
-              onItemsChange={session.setItems}
-              onBlankRowsDirtyChange={session.setBlankRowsDirty}
-              orderCustomerCodeVisible={
-                kind === "order" &&
-                orderCustomerCodeVisible(
-                  session.values.terms_snapshot,
-                  session.items,
-                )
-              }
-              onOrderCustomerCodeVisibleChange={(visible) => {
-                const terms = session.values.terms_snapshot as
-                  | Record<string, unknown>
-                  | undefined;
-                session.setValues({
-                  ...session.values,
-                  terms_snapshot: withOrderExportSnapshot(terms, {
-                    ...orderExportSnapshot(terms),
-                    customer_code_visible: visible,
-                  }),
-                });
-              }}
-            />
-          )}
-          {kind === "order" && items.data && (
-            <section className="space-y-3 pt-4">
-              <h2 className="text-xl font-semibold">订单收款</h2>
-              <OrderPayments
-                order={record}
-                total={totals.total}
-                editable={!session.editing}
-              />
-            </section>
-          )}
-        </TabsContent>
-        {tabs.map((tab) => (
-          <TabsContent key={tab.name} value={tab.name}>
-            <form
-              className="space-y-4"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void save();
-              }}
-            >
-              <fieldset
-                disabled={busy || !session.editing}
-                className="space-y-4"
-              >
-                <WorkflowFields
-                  fields={tab.fields}
-                  values={session.values}
-                  onChange={session.setValues}
-                />
-              </fieldset>
-            </form>
-          </TabsContent>
-        ))}
-      </Tabs>
+      </fieldset>
+    </form>
+  );
+  const footer = (
+    <>
       {failed && (
         <Button
           variant="outline"
@@ -1151,6 +1057,163 @@ function DocumentEditor({
         </Button>
       )}
       {message && <p role={failed ? "alert" : "status"}>{message}</p>}
+    </>
+  );
+  if (kind === "order") {
+    // Every tab stays mounted so unsaved edits survive switching tabs.
+    const pane = "space-y-4 pt-2 data-[state=inactive]:hidden";
+    return (
+      <section className={"ds-order-editor ds-page space-y-4"}>
+        <AtomicSaveRecovery kind={kind} documentId={String(record.id)} />
+        <div className="text-sm">{backLink}</div>
+        <OrderSummaryBar
+          record={record}
+          total={totals.total}
+          title={documentTitle(record, `草稿${config.label}`)}
+          actions={
+            <>
+              {editActions}
+              <Button
+                type="button"
+                variant="outline"
+                disabled={session.editing || !itemsReady}
+                onClick={() => void exportOrder()}
+              >
+                导出 XLSX
+              </Button>
+              {!session.editing && <OrderCustomerArchive record={record} />}
+              {deleteAction}
+            </>
+          }
+        />
+        {headerErrorNotice}
+        <OrderFlowChain record={record} />
+        {missingCodesNotice}
+        <Tabs defaultValue="items" className="space-y-2">
+          <TabsList className="flex h-auto flex-wrap justify-start">
+            <TabsTrigger value="items">产品明细</TabsTrigger>
+            <TabsTrigger value="payments">收款</TabsTrigger>
+            <TabsTrigger value="production">生产</TabsTrigger>
+            {tabs.map((tab) => (
+              <TabsTrigger key={tab.name} value={tab.name}>
+                {tab.name}
+              </TabsTrigger>
+            ))}
+            <TabsTrigger value="history">记录</TabsTrigger>
+          </TabsList>
+          <TabsContent forceMount value="items" className={pane}>
+            {languageSelector}
+            {lineItems}
+            {financialSummary}
+          </TabsContent>
+          <TabsContent forceMount value="payments" className={pane}>
+            {depositSummary}
+            {items.data && (
+              <section className="space-y-3">
+                <h2 className="text-xl font-semibold">订单收款</h2>
+                <OrderPayments
+                  order={record}
+                  total={totals.total}
+                  editable={!session.editing}
+                />
+              </section>
+            )}
+          </TabsContent>
+          <TabsContent forceMount value="production" className={pane}>
+            {!session.editing ? (
+              <>
+                <OrderProductionInstructions id={record.id} />
+                <OrderProductionPanel order={record} />
+              </>
+            ) : (
+              <p className="text-muted-foreground">保存订单后再安排生产。</p>
+            )}
+          </TabsContent>
+          {tabs.map((tab, index) => (
+            <TabsContent
+              forceMount
+              key={tab.name}
+              value={tab.name}
+              className={pane}
+            >
+              {index === 0 && headerSummary}
+              {index === 1 && exportDetails}
+              {fieldForm(tab.fields)}
+            </TabsContent>
+          ))}
+          <TabsContent forceMount value="history" className={pane}>
+            <DocumentSources record={record} />
+            <StatusHistoryPanel
+              resourceType={kind}
+              resourceId={String(record.id)}
+            />
+          </TabsContent>
+        </Tabs>
+        {footer}
+      </section>
+    );
+  }
+  return (
+    <section className={"ds-order-editor ds-page space-y-4"}>
+      <AtomicSaveRecovery kind={kind} documentId={String(record.id)} />
+      {backLink}
+      <div className="ds-page-heading flex items-center justify-between gap-3">
+        <div>
+          <h1 className="text-3xl font-semibold">
+            {documentTitle(record, `草稿${config.label}`)}
+          </h1>
+          <p className="text-sm text-muted-foreground">
+            正式编号：{record.document_number || "—"}
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {editActions}
+          {deleteAction}
+        </div>
+      </div>
+      {headerErrorNotice}
+      <DocumentSources record={record} />
+      <div className="flex gap-4">
+        <DocumentConversion
+          source="pi"
+          sourceId={String(record.id)}
+          expectedSourceRevision={Number(record.revision)}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          disabled={session.editing || !itemsReady}
+          onClick={() => void exportPi()}
+        >
+          导出 XLSX
+        </Button>
+      </div>
+      <p className="text-muted-foreground text-sm">
+        修改仅应用于此{config.label}的快照；来源单据保留原始值。
+      </p>
+      <StatusHistoryPanel resourceType={kind} resourceId={String(record.id)} />
+      {languageSelector}
+      {headerSummary}
+      {exportDetails}
+      {financialSummary}
+      {depositSummary}
+      <Tabs defaultValue="items" className="space-y-4">
+        <TabsList className="flex h-auto flex-wrap">
+          <TabsTrigger value="items">产品项</TabsTrigger>
+          {tabs.map((tab) => (
+            <TabsTrigger key={tab.name} value={tab.name}>
+              {tab.name}
+            </TabsTrigger>
+          ))}
+        </TabsList>
+        <TabsContent value="items">{lineItems}</TabsContent>
+        {tabs.map((tab) => (
+          <TabsContent key={tab.name} value={tab.name}>
+            {fieldForm(tab.fields)}
+          </TabsContent>
+        ))}
+      </Tabs>
+      {footer}
     </section>
   );
 }
