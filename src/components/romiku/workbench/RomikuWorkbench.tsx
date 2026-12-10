@@ -11,6 +11,27 @@ import { ProductionDueControls, dueLabels } from "./ProductionDueControls";
 import { useWorkbenchRefresh } from "./useWorkbenchRefresh";
 import { sourceHref } from "../calendar/aggregation";
 import { RecordDelete } from "../shared/RecordDelete";
+import { formatMoney } from "../shared/displayFormat";
+import {
+  ReceivablesAging,
+  SourceConversionPanel,
+  WorkbenchKpis,
+} from "./WorkbenchInsights";
+const actions: Record<string, string> = {
+  collection: "催款",
+  verification: "核实",
+  deferred: "确认",
+  production: "确认交期",
+  inquiry: "去处理",
+  quote: "跟进",
+  pi: "跟进",
+  packing: "安排装箱",
+  task: "处理",
+  outbound_follow_up: "跟进",
+  order_delivery: "确认交付",
+  production_anomaly: "处理",
+};
+const actionLabel = (kind: string) => actions[kind] ?? "打开";
 const tabs = {
   recent: "近期重点",
   collection: "待收款",
@@ -106,32 +127,7 @@ function ControlledWorkbench() {
           </Button>
         </div>
       </div>
-      <div
-        className="grid grid-cols-2 gap-2 lg:grid-cols-4"
-        aria-label="业务概览"
-      >
-        {(["recent", "collection", "arrange", "verification"] as const).map(
-          (key) => (
-            <button
-              type="button"
-              key={key}
-              onClick={() =>
-                key === "verification" ? choose("all", key) : choose(key)
-              }
-              className="min-w-0 rounded-lg border bg-background px-4 py-3 text-left hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="block text-xs text-muted-foreground">
-                {key === "verification" ? "客户确认待核实" : tabs[key]}
-              </span>{" "}
-              <span className="mt-1 block text-2xl font-semibold tabular-nums">
-                {key === "verification"
-                  ? (data?.unknown_total ?? "—")
-                  : (data?.counts[key] ?? "—")}
-              </span>
-            </button>
-          ),
-        )}
-      </div>
+      <WorkbenchKpis />
       <div
         className={
           detailed
@@ -141,9 +137,35 @@ function ControlledWorkbench() {
       >
         <div className="ds-task-panel min-w-0 rounded-lg border bg-background p-4">
           <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg font-semibold">
-              {detailed ? tabs[tab] : "近期需要处理"}
-            </h2>
+            {detailed ? (
+              <h2 className="text-lg font-semibold">{tabs[tab]}</h2>
+            ) : (
+              <div
+                role="group"
+                aria-label="待办分组"
+                className="flex flex-wrap gap-1 border-b"
+              >
+                <h2 className="sr-only">近期需要处理</h2>
+                {(["recent", "collection", "arrange"] as const).map((key) => (
+                  <button
+                    type="button"
+                    key={key}
+                    aria-pressed={tab === key}
+                    onClick={() => {
+                      setTab(key);
+                      setKind("");
+                      setPage(0);
+                    }}
+                    className={`-mb-px border-b-2 px-2.5 py-2 text-sm ${tab === key ? "border-primary font-semibold text-primary" : "border-transparent text-muted-foreground"}`}
+                  >
+                    {key === "recent" ? "今天和逾期" : tabs[key]}{" "}
+                    <span className="rounded-full bg-muted px-1.5 text-xs text-foreground">
+                      {data?.counts[key] ?? "—"}
+                    </span>
+                  </button>
+                ))}
+              </div>
+            )}
             {detailed ? (
               <Button
                 variant="ghost"
@@ -232,20 +254,15 @@ function ControlledWorkbench() {
               </div>
             </>
           )}
-          {tab === "recent" && (
-            <p className="text-sm text-muted-foreground">
-              上海业务日期：今天及随后 6 天，另含逾期及明确需跟进事项。每页最多
-              8 条。
-            </p>
-          )}
           {query.isPending && <p>正在加载待办…</p>}
           {query.error && <p role="alert">加载失败：{query.error.message}</p>}
           {data && (
             <>
-              <p>
-                {data.total} 项待办 · 显示 {data.rows.length} 项；全部{" "}
-                {data.counts.all} 项汇总 / {data.raw_count} 个原始事项
-              </p>
+              {detailed && (
+                <p className="text-sm text-muted-foreground">
+                  {data.total} 项待办
+                </p>
+              )}
               <div className="divide-y">
                 {data.rows.map((item) => (
                   <article
@@ -266,17 +283,18 @@ function ControlledWorkbench() {
                           {item.due || "未安排日期"}
                         </p>
                         {item.amount != null && (
-                          <p>
-                            {item.currency} {Number(item.amount).toFixed(2)}
+                          <p className="font-medium tabular-nums text-[#b8480f]">
+                            {formatMoney(item.currency, item.amount)}
                           </p>
                         )}
                       </div>
-                      <Link
-                        className="underline"
-                        to={sourceHref(item.source_table, item.source_id)}
-                      >
-                        打开来源
-                      </Link>
+                      <Button asChild variant="outline" size="sm">
+                        <Link
+                          to={sourceHref(item.source_table, item.source_id)}
+                        >
+                          {actionLabel(item.kind)}
+                        </Link>
+                      </Button>
                     </div>
                     {["collection", "verification", "deferred"].includes(
                       item.kind,
@@ -335,54 +353,33 @@ function ControlledWorkbench() {
         </div>
         {!detailed && (
           <aside aria-label="业务提醒" className="min-w-0 space-y-4">
-            <section className="rounded-lg border bg-muted/20 p-4">
-              <h2 className="font-semibold">客户确认待核实</h2>
-              <p className="mt-2 text-sm">
-                {data?.unknown_total ?? "—"} 张订单需要核实
-              </p>
-              <p className="mt-2 break-words text-sm">
-                潜在应收：
-                {data?.potential_receivables
-                  .map((x) => `${x.currency} ${Number(x.amount).toFixed(2)}`)
-                  .join("；") || "—"}
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                尚未确认应催收；核实前不生成常规催款，不代表已结清。
-              </p>
-              <Button
-                variant="link"
-                className="h-auto px-0 py-2"
-                onClick={() => choose("all", "verification")}
-              >
-                查看待核实订单
-              </Button>
-              <Button
-                variant="ghost"
-                className="flex h-auto max-w-full whitespace-normal px-0 text-xs"
-                onClick={() => choose("all", "deferred")}
-              >
-                查看客户未确认 / 草稿有余额
-              </Button>
-            </section>
-            <section className="rounded-lg border p-4">
-              <h2 className="font-semibold">待安排事项</h2>
-              <p className="mt-2 text-sm">
-                {data?.counts.arrange ?? "—"} 项待安排
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                确认工厂交期、历史待分类及其他需要安排的事项。统计沿用全部待安排口径。
-              </p>
-              <Button
-                variant="link"
-                className="px-0"
-                onClick={() => choose("arrange", "production")}
-              >
-                查看生产交期
-              </Button>
-              <Button variant="ghost" onClick={() => choose("arrange")}>
-                查看待安排
-              </Button>
-            </section>
+            <ReceivablesAging />
+            <SourceConversionPanel />
+            {!!data?.unknown_total && (
+              <section className="rounded-lg border bg-muted/20 p-4">
+                <h2 className="font-semibold">客户确认待核实</h2>
+                <p className="mt-2 text-sm">
+                  {data.unknown_total} 张订单需要核实 · 潜在应收：
+                  {data.potential_receivables
+                    .map((x) => formatMoney(x.currency, x.amount))
+                    .join("；") || "—"}
+                </p>
+                <Button
+                  variant="link"
+                  className="h-auto px-0 py-2"
+                  onClick={() => choose("all", "verification")}
+                >
+                  查看待核实订单
+                </Button>
+                <Button
+                  variant="ghost"
+                  className="flex h-auto max-w-full whitespace-normal px-0 text-xs"
+                  onClick={() => choose("all", "deferred")}
+                >
+                  查看客户未确认 / 草稿有余额
+                </Button>
+              </section>
+            )}
           </aside>
         )}
       </div>

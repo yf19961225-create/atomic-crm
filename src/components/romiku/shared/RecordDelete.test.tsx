@@ -287,7 +287,7 @@ it("Workbench deletes only manual tasks and keeps derived sources", async () => 
       screen
         .getByRole("article")
         .filter({ hasText: "KEEP-QUOTE" })
-        .getByRole("link", { name: "打开来源" }),
+        .getByRole("link", { name: "跟进" }),
     )
     .toHaveAttribute("href", "/quotes/q");
   await screen.getByRole("button", { name: "更多操作 DELETE-TASK" }).click();

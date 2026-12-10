@@ -188,7 +188,9 @@ it("uses snapshot counts, filters sources and keeps links to original records", 
   await expect
     .element(screen.getByRole("button", { name: "待收款 1", exact: true }))
     .toBeVisible();
-  await expect.element(screen.getByText(/潜在应收：CNY 7087.00/)).toBeVisible();
+  await expect
+    .element(screen.getByText(/潜在应收：CNY 7,087.00/))
+    .toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "O-deposit", exact: true }))
     .toHaveAttribute("href", "/orders/O-deposit");
