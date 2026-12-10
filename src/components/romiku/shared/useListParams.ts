@@ -49,6 +49,8 @@ export function useListParams(defaultSort: ListSort) {
     search,
     archived,
     sort,
+    /** Several changes at once (separate setters in one tick would race). */
+    update,
     setPage: (next: number) => update({ page: next }),
     setStatus: (next: string) => update({ status: next, page: 1 }),
     setSearch: (next: string) => update({ q: next, page: 1 }),

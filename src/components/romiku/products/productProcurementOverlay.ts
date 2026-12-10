@@ -77,8 +77,12 @@ export const loadProductProcurementOverlay = async (
     client.getExtensions(ids, skus),
     client.getSuppliers(ids, skus),
   ]);
-  const activeSuppliers = suppliers.filter((supplier) => supplier.active !== false);
-  const costs = await client.getCosts(activeSuppliers.map((supplier) => supplier.id));
+  const activeSuppliers = suppliers.filter(
+    (supplier) => supplier.active !== false,
+  );
+  const costs = await client.getCosts(
+    activeSuppliers.map((supplier) => supplier.id),
+  );
   const result = new Map<string, ProductOverlay>();
   for (const product of products) {
     const extension = extensions.find(

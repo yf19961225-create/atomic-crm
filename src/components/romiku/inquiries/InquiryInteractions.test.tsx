@@ -144,7 +144,7 @@ it("shows original contact information on the main detail tab and saves only han
   });
   expect(invalidation).toHaveBeenCalled();
 });
-it("renders ten columns with bounded contact and grouped followup content", async () => {
+it("renders nine columns with clickable contacts, local time and one-line followups", async () => {
   const { screen, provider } = await setup();
   for (const [id, email, whatsapp] of [
     ["i2", "only@example.test", null],
@@ -164,32 +164,38 @@ it("renders ten columns with bounded contact and grouped followup content", asyn
     .element(screen.getByText("第 1 页 · 共 5 条记录", { exact: true }))
     .toBeVisible();
   const headers = Array.from(document.querySelectorAll("thead th")).map((x) =>
-    x.textContent?.trim(),
+    x.textContent?.replace(/[↕▲▼]/g, "").trim(),
   );
   expect(headers).toEqual([
     "",
     "询盘／客户",
-    "国家／地区",
-    "提交时间",
     "联系方式",
+    "国家／地区",
     "状态",
     "负责人",
     "跟进",
-    "到期状态",
+    "提交时间",
     "操作",
   ]);
   const rows = Array.from(document.querySelectorAll("tbody tr"));
   const first = rows.find((row) => row.textContent?.includes("WI-001"))!;
-  expect(first.querySelectorAll("td")[4].textContent).toBe(
+  expect(first.querySelectorAll("td")[2].textContent).toBe(
     "buyer@example.testWhatsApp: +57 300 123 4567",
   );
-  expect(first.querySelectorAll("td")[7].textContent).toBe(
-    "最近：—下次：—0 次",
+  expect(
+    first.querySelector<HTMLAnchorElement>('a[href^="mailto:"]')?.href,
+  ).toBe("mailto:buyer@example.test");
+  expect(first.querySelector<HTMLAnchorElement>('a[href*="wa.me"]')?.href).toBe(
+    "https://wa.me/573001234567",
   );
+  expect(first.querySelectorAll("td")[3].textContent).toMatch(
+    /^Colombia当地 \d{2}:\d{2}$/,
+  );
+  expect(first.querySelectorAll("td")[6].textContent).toBe("— · 0 次");
   expect(
     document.querySelector("table")?.classList.contains("table-fixed"),
   ).toBe(true);
-  const cells = rows.map((row) => row.querySelectorAll("td")[4]);
+  const cells = rows.map((row) => row.querySelectorAll("td")[2]);
   expect(cells.map((x) => x.textContent)).toEqual(
     expect.arrayContaining([
       "only@example.test",

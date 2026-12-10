@@ -35,7 +35,7 @@ export function OrderSummaryBar({
   const totals = useGetOne(
     "romiku_order_totals",
     { id: record.id },
-    { enabled: !!record.id },
+    { enabled: !!record.id, retry: false },
   );
   const remaining = totals.data
     ? Number(totals.data.remaining_amount)
@@ -100,14 +100,22 @@ const stepClass = {
 export function OrderFlowChain({ record }: { record: RaRecord }) {
   const filter = { order_id: record.id };
   const page = { page: 1, perPage: 1 };
-  const productions = useGetList("romiku_production_orders", {
-    filter,
-    pagination: page,
-  });
-  const packings = useGetList("romiku_packing_lists", {
-    filter,
-    pagination: page,
-  });
+  const productions = useGetList(
+    "romiku_production_orders",
+    {
+      filter,
+      pagination: page,
+    },
+    { retry: false },
+  );
+  const packings = useGetList(
+    "romiku_packing_lists",
+    {
+      filter,
+      pagination: page,
+    },
+    { retry: false },
+  );
   const count = (total?: number) => total ?? 0;
   const steps: Step[] = [
     record.source_quote_id

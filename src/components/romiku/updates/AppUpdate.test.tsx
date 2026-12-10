@@ -66,7 +66,9 @@ it("releases a temporary form draft before the first update click after navigati
   }
   const refresh = vi.fn();
   const screen = await render(<Page />);
-  await screen.getByRole("textbox", { name: "draft" }).fill("login in progress");
+  await screen
+    .getByRole("textbox", { name: "draft" })
+    .fill("login in progress");
   await expect
     .element(screen.getByRole("button", { name: "稍后刷新" }))
     .toBeVisible();

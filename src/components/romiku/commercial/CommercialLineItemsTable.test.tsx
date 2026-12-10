@@ -444,11 +444,19 @@ it("quote packing edits preserve the quotation quantity when cartons are not par
   await screen.getByLabelText("Qty/Ctn", { exact: true }).fill("30");
   await expect.poll(() => changes.length).toBeGreaterThan(0);
   expect(changes.at(-1)?.[0].quantity).toBe(1);
-  expect(changes.at(-1)?.[0].packing_snapshot).toMatchObject({ qty_per_carton: "30" });
+  expect(changes.at(-1)?.[0].packing_snapshot).toMatchObject({
+    qty_per_carton: "30",
+  });
 });
 
 it("keeps a valid manually entered quote CBM in the staged snapshot before blur", async () => {
   const { screen, changes } = await setup("quote");
   await screen.getByLabelText("CBM", { exact: true }).fill("0.150");
-  await expect.poll(() => (changes.at(-1)?.[0].packing_snapshot as Record<string, unknown>)?.carton_cbm).toBe(0.15);
+  await expect
+    .poll(
+      () =>
+        (changes.at(-1)?.[0].packing_snapshot as Record<string, unknown>)
+          ?.carton_cbm,
+    )
+    .toBe(0.15);
 });

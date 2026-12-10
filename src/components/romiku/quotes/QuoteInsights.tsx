@@ -55,6 +55,7 @@ function useQuoteCostData(record: RaRecord, skus: string[]) {
     queryKey: ["quote-cost-data", record.id, record.formal_customer_id, key],
     enabled: key.length > 0,
     staleTime: 60_000,
+    retry: false,
     queryFn: async () => {
       const all = { page: 1, perPage: 500 };
       const suppliers = await provider.getList("romiku_product_suppliers", {
@@ -439,8 +440,16 @@ export function QuoteFlowChain({ record }: { record: RaRecord }) {
   const filter = { source_quote_id: record.id };
   const pagination = { page: 1, perPage: 1 };
   const sort = { field: "created_at", order: "DESC" as const };
-  const pis = useGetList("romiku_pis", { filter, pagination, sort });
-  const orders = useGetList("romiku_orders", { filter, pagination, sort });
+  const pis = useGetList(
+    "romiku_pis",
+    { filter, pagination, sort },
+    { retry: false },
+  );
+  const orders = useGetList(
+    "romiku_orders",
+    { filter, pagination, sort },
+    { retry: false },
+  );
   const chip = "rounded-full border px-2.5 py-0.5 no-underline";
   const done = `${chip} text-[#1d7a35]`;
   const todo = `${chip} border-dashed text-muted-foreground`;

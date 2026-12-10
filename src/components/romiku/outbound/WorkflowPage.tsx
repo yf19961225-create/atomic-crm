@@ -57,6 +57,14 @@ import {
 } from "./workflow";
 import { relationshipStatusLabel } from "../relationshipLabels";
 import { normalizeUrl } from "../shared/urlNormalization";
+import { useListParams } from "../shared/useListParams";
+import { SortHeader } from "../shared/SortHeader";
+import {
+  ContactLinks,
+  FollowupLine,
+  localTime,
+  useDuplicateHints,
+} from "../inquiries/inquiryListExtras";
 
 export type WorkflowConfig = {
   kind: WorkflowKind;
@@ -92,37 +100,20 @@ function FollowupCells({
   );
   if (!data)
     return (
-      <td colSpan={kind === "inquiry" ? 2 : 4} className="p-3">
+      <td colSpan={kind === "inquiry" ? 1 : 4} className="p-3 text-xs">
         {error ? "无法加载跟进数据" : "正在加载…"}
       </td>
     );
   const state = deriveFollowupState(data as Followup[], record.status);
   if (kind === "inquiry")
     return (
-      <>
-        <td className="p-3 text-xs leading-5">
-          <div>
-            最近：
-            {state.last_contact_at
-              ? new Date(state.last_contact_at).toLocaleDateString("zh-CN", {
-                  month: "2-digit",
-                  day: "2-digit",
-                })
-              : "—"}
-          </div>
-          <div>
-            下次：
-            {state.next_follow_up_at
-              ? new Date(state.next_follow_up_at).toLocaleDateString("zh-CN", {
-                  month: "2-digit",
-                  day: "2-digit",
-                })
-              : "—"}
-          </div>
-          <div>{state.follow_up_count} 次</div>
-        </td>
-        <td className="p-3 text-xs">{state.overdue ? "已逾期" : "—"}</td>
-      </>
+      <td className="p-3">
+        <FollowupLine
+          next={state.next_follow_up_at}
+          count={state.follow_up_count}
+          overdue={state.overdue}
+        />
+      </td>
     );
   return (
     <>
@@ -175,20 +166,21 @@ function ContactCell({
 export function WorkflowPage({ config }: { config: WorkflowConfig }) {
   const [params, setParams] = useSearchParams();
   const selected = params.get("record");
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [committedSearch, setCommittedSearch] = useState("");
+  const list = useListParams(
+    config.kind === "inquiry"
+      ? { field: "submitted_at", order: "DESC" }
+      : { field: "name", order: "ASC" },
+  );
+  const { page, status, setPage } = list;
+  const committedSearch = list.search;
+  const [searchInput, setSearchInput] = useState(committedSearch);
   const resource = workflowResources[config.kind];
   const nameKey = config.kind === "inquiry" ? "customer_name" : "name";
   const ordinary = useGetList(
     resource,
     {
       pagination: { page, perPage: 25 },
-      sort: {
-        field: config.kind === "inquiry" ? "submitted_at" : "name",
-        order: config.kind === "inquiry" ? "DESC" : "ASC",
-      },
+      sort: list.sort,
       filter: {
         ...(status ? { status } : {}),
         ...(config.kind === "customer" && committedSearch
@@ -267,6 +259,7 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
     isPending || !!error,
     setPage,
   );
+  const duplicates = useDuplicateHints(config.kind === "inquiry" ? data : []);
   const provider = useDataProvider();
   const owners = useQuery({
     queryKey: ["romiku-owners"],
@@ -326,10 +319,14 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
                 <Button
                   variant="outline"
                   onClick={() => {
-                    setPage(1);
-                    if (status !== freshness.latestStatus) setStatus("");
                     setSearchInput("");
-                    setCommittedSearch("");
+                    list.update({
+                      page: 1,
+                      q: "",
+                      ...(status !== freshness.latestStatus
+                        ? { status: "" }
+                        : {}),
+                    });
                     void freshness.refresh();
                   }}
                 >
@@ -344,15 +341,14 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
           label="搜索"
           value={searchInput}
           onChange={setSearchInput}
+          autoSubmitMs={config.kind === "inquiry" ? 500 : undefined}
           onSubmit={(next) => {
             if (next === committedSearch && page === 1) void refetch();
-            setCommittedSearch(next);
-            setPage(1);
+            list.setSearch(next);
           }}
           onClear={() => {
             setSearchInput("");
-            setCommittedSearch("");
-            setPage(1);
+            list.setSearch("");
           }}
           busy={isFetching}
         />
@@ -362,10 +358,7 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
             aria-label="筛选状态"
             className="rounded border p-2"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => list.setStatus(event.target.value)}
           >
             <option value="">全部状态</option>
             {config.statuses.map((value) => (
@@ -410,7 +403,7 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
         >
           {config.kind === "inquiry" && (
             <colgroup>
-              {[40, "16%", "9%", "9%", "21%", 118, "7%", 104, 64, 52].map(
+              {[40, "22%", "20%", "11%", 128, "8%", 150, 72, 92].map(
                 (width, index) => (
                   <col key={index} style={{ width }} />
                 ),
@@ -420,27 +413,46 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
           <thead className="bg-muted">
             <tr>
               <th className="p-3">{selection.header}</th>
-              {[
-                config.kind === "inquiry" ? "询盘／客户" : "公司",
-                "国家／地区",
-                ...(config.kind === "inquiry"
-                  ? ["提交时间", "联系方式"]
-                  : ["主要联系人"]),
-                ...(config.kind === "outbound"
-                  ? ["品牌", "采购品类", "价值等级"]
-                  : []),
-                "状态",
-                "负责人",
-                ...(config.kind === "inquiry"
-                  ? ["跟进", "到期状态"]
-                  : config.kind === "outbound"
+              {config.kind === "inquiry" &&
+                (
+                  [
+                    ["询盘／客户", "document_number"],
+                    ["联系方式", ""],
+                    ["国家／地区", "country"],
+                    ["状态", "status"],
+                    ["负责人", ""],
+                    ["跟进", "next_follow_up_at"],
+                    ["提交时间", "submitted_at"],
+                  ] as const
+                ).map(([title, field]) => (
+                  <th className="whitespace-nowrap p-3 font-medium" key={title}>
+                    <SortHeader
+                      field={field}
+                      label={title}
+                      sort={list.sort}
+                      onSort={list.toggleSort}
+                      disabled={!field || !!committedSearch}
+                    />
+                  </th>
+                ))}
+              {config.kind !== "inquiry" &&
+                [
+                  "公司",
+                  "国家／地区",
+                  "主要联系人",
+                  ...(config.kind === "outbound"
+                    ? ["品牌", "采购品类", "价值等级"]
+                    : []),
+                  "状态",
+                  "负责人",
+                  ...(config.kind === "outbound"
                     ? ["最近联系", "下次跟进", "跟进次数", "到期状态"]
                     : []),
-              ].map((title) => (
-                <th className="whitespace-nowrap p-3 font-medium" key={title}>
-                  {title}
-                </th>
-              ))}
+                ].map((title) => (
+                  <th className="whitespace-nowrap p-3 font-medium" key={title}>
+                    {title}
+                  </th>
+                ))}
               {
                 <th
                   className={
@@ -453,114 +465,67 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
             </tr>
           </thead>
           <tbody>
-            {data.map((record) => (
-              <tr key={record.id} className="hover:bg-muted/50 border-t">
-                <td className="p-3">{selection.checkbox(record)}</td>
-                <td className="p-3">
-                  <div className="flex flex-col items-start gap-1">
+            {config.kind === "inquiry" &&
+              data.map((record) => (
+                <tr key={record.id} className="hover:bg-muted/50 border-t">
+                  <td className="p-3">{selection.checkbox(record)}</td>
+                  <td className="p-3">
                     <button
-                      className={`text-primary max-w-full text-left font-medium ${config.kind === "inquiry" ? "block w-full" : "underline underline-offset-4"}`}
-                      aria-label={
-                        config.kind === "inquiry"
-                          ? [
-                              record.document_number,
-                              record.company,
-                              record.customer_name,
-                            ]
-                              .filter(Boolean)
-                              .join(" ")
-                          : undefined
-                      }
+                      className="text-primary block w-full max-w-full text-left font-medium"
+                      aria-label={[
+                        record.document_number,
+                        record.company,
+                        record.customer_name,
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
                       onClick={() => open(String(record.id))}
                     >
-                      {config.kind === "inquiry" ? (
-                        <>
-                          <span
-                            className="block truncate"
-                            title={record.document_number}
-                          >
-                            {record.document_number}
-                          </span>
-                          <span
-                            className="text-muted-foreground block truncate text-xs"
-                            title={[record.company, record.customer_name]
-                              .filter(Boolean)
-                              .join(" · ")}
-                          >
-                            {[
-                              ...new Set(
-                                [record.company, record.customer_name].filter(
-                                  Boolean,
-                                ),
-                              ),
-                            ].join(" · ")}
-                          </span>
-                        </>
-                      ) : (
-                        record.name
-                      )}
-                    </button>
-                    {config.kind === "outbound" && record.website && (
-                      <a
-                        href={normalizeUrl(record.website) ?? undefined}
-                        target="_blank"
-                        rel="noreferrer"
-                        className="text-muted-foreground max-w-64 truncate text-xs underline"
+                      <span
+                        className="block truncate"
+                        title={record.document_number}
                       >
-                        {record.website}
-                      </a>
+                        {record.document_number}
+                      </span>
+                      <span
+                        className="text-muted-foreground block truncate text-xs"
+                        title={[record.company, record.customer_name]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      >
+                        {[
+                          ...new Set(
+                            [record.company, record.customer_name].filter(
+                              Boolean,
+                            ),
+                          ),
+                        ].join(" · ")}
+                      </span>
+                    </button>
+                    {duplicates.has(String(record.id)) && (
+                      <span
+                        className="ds-tag mt-1"
+                        data-tone="warn"
+                        title={duplicates.get(String(record.id))}
+                      >
+                        ⚠ 可能重复
+                      </span>
                     )}
-                  </div>
-                </td>
-                <td
-                  className={config.kind === "inquiry" ? "truncate p-3" : "p-3"}
-                  title={record.country || undefined}
-                >
-                  {record.country || "—"}
-                </td>
-                {config.kind === "inquiry" ? (
-                  <>
-                    <td
-                      className="p-3 text-xs"
-                      title={formatDate(record.submitted_at)}
-                    >
-                      {record.submitted_at
-                        ? new Date(record.submitted_at).toLocaleDateString(
-                            "zh-CN",
-                          )
-                        : "—"}
-                    </td>
-                    <td className="min-w-0 p-3">
-                      {record.email && (
-                        <div className="truncate" title={record.email}>
-                          {record.email}
-                        </div>
-                      )}
-                      {record.whatsapp && (
-                        <div
-                          className="truncate text-xs text-muted-foreground"
-                          title={`WhatsApp: ${record.whatsapp}`}
-                        >
-                          WhatsApp: {record.whatsapp}
-                        </div>
-                      )}
-                      {!record.email && !record.whatsapp && "—"}
-                    </td>
-                  </>
-                ) : (
-                  <ContactCell record={record} kind={config.kind} />
-                )}
-                {config.kind === "outbound" && (
-                  <>
-                    <td className="p-3">{record.brand_name}</td>
-                    <td className="p-3">
-                      {record.purchasing_categories?.join(", ")}
-                    </td>
-                    <td className="p-3">{record.grade}</td>
-                  </>
-                )}
-                <td className="p-3">
-                  {config.kind === "inquiry" ? (
+                  </td>
+                  <td className="min-w-0 p-3">
+                    <ContactLinks record={record} />
+                  </td>
+                  <td className="p-3" title={record.country || undefined}>
+                    <span className="block truncate">
+                      {record.country || "—"}
+                    </span>
+                    {localTime(record.country) && (
+                      <span className="text-muted-foreground block text-xs">
+                        当地 {localTime(record.country)}
+                      </span>
+                    )}
+                  </td>
+                  <td className="p-3">
                     <InlineStatusSelect
                       resource={resource}
                       showAge
@@ -572,62 +537,228 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
                       onUpdated={selection.clear}
                       formatError={errorMessage}
                     />
-                  ) : (
-                    relationshipStatusLabel(record.status)
-                  )}
-                </td>
-                <td
-                  className={config.kind === "inquiry" ? "truncate p-3" : "p-3"}
-                >
-                  {record.owner_id
-                    ? userDisplayName(
-                        owners.data?.find(
-                          (owner) => owner.user_id === record.owner_id,
-                        ),
-                      )
-                    : "未分配"}
-                </td>
-                {config.kind !== "customer" && (
-                  <FollowupCells record={record} kind={config.kind} />
-                )}
-                {config.kind === "customer" ? (
+                  </td>
+                  <td className="truncate p-3">
+                    {record.owner_id
+                      ? userDisplayName(
+                          owners.data?.find(
+                            (owner) => owner.user_id === record.owner_id,
+                          ),
+                        )
+                      : "未分配"}
+                  </td>
+                  <FollowupCells record={record} kind="inquiry" />
+                  <td
+                    className="p-3 text-xs tabular-nums"
+                    title={formatDate(record.submitted_at)}
+                  >
+                    {record.submitted_at
+                      ? new Date(record.submitted_at).toLocaleDateString(
+                          "zh-CN",
+                        )
+                      : "—"}
+                  </td>
+                  <td className="p-2">
+                    <div className="flex items-center gap-1">
+                      <Link
+                        className="text-primary whitespace-nowrap text-xs hover:underline"
+                        to={`/quotes/new?source=inquiry&sourceId=${encodeURIComponent(record.id)}`}
+                      >
+                        转报价
+                      </Link>
+                      <RecordDelete
+                        kind="website_inquiry"
+                        id={String(record.id)}
+                        label={String(record.document_number || record.id)}
+                        onDeleted={() => {
+                          selection.clear();
+                          if (data.length === 1 && page > 1) setPage(page - 1);
+                        }}
+                      />
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            {config.kind !== "inquiry" &&
+              data.map((record) => (
+                <tr key={record.id} className="hover:bg-muted/50 border-t">
+                  <td className="p-3">{selection.checkbox(record)}</td>
                   <td className="p-3">
-                    <CustomerActions
-                      ids={[String(record.id)]}
-                      record={record}
-                      onView={() => {
-                        open(String(record.id));
-                      }}
-                      onEdit={() => {
-                        const next = new URLSearchParams(params);
-                        next.set("record", String(record.id));
-                        next.set("customerTab", "客户资料");
-                        setParams(next);
-                      }}
-                      onDone={selection.clear}
-                    />
-                  </td>
-                ) : (
-                  <td className={config.kind === "inquiry" ? "p-2" : "p-3"}>
-                    <RecordDelete
-                      kind={
-                        config.kind === "inquiry"
-                          ? "website_inquiry"
-                          : "outbound"
-                      }
-                      id={String(record.id)}
-                      label={String(
-                        record.document_number || record.name || record.id,
+                    <div className="flex flex-col items-start gap-1">
+                      <button
+                        className={`text-primary max-w-full text-left font-medium ${config.kind === "inquiry" ? "block w-full" : "underline underline-offset-4"}`}
+                        aria-label={
+                          config.kind === "inquiry"
+                            ? [
+                                record.document_number,
+                                record.company,
+                                record.customer_name,
+                              ]
+                                .filter(Boolean)
+                                .join(" ")
+                            : undefined
+                        }
+                        onClick={() => open(String(record.id))}
+                      >
+                        {config.kind === "inquiry" ? (
+                          <>
+                            <span
+                              className="block truncate"
+                              title={record.document_number}
+                            >
+                              {record.document_number}
+                            </span>
+                            <span
+                              className="text-muted-foreground block truncate text-xs"
+                              title={[record.company, record.customer_name]
+                                .filter(Boolean)
+                                .join(" · ")}
+                            >
+                              {[
+                                ...new Set(
+                                  [record.company, record.customer_name].filter(
+                                    Boolean,
+                                  ),
+                                ),
+                              ].join(" · ")}
+                            </span>
+                          </>
+                        ) : (
+                          record.name
+                        )}
+                      </button>
+                      {config.kind === "outbound" && record.website && (
+                        <a
+                          href={normalizeUrl(record.website) ?? undefined}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="text-muted-foreground max-w-64 truncate text-xs underline"
+                        >
+                          {record.website}
+                        </a>
                       )}
-                      onDeleted={() => {
-                        selection.clear();
-                        if (data.length === 1 && page > 1) setPage(page - 1);
-                      }}
-                    />
+                    </div>
                   </td>
-                )}
-              </tr>
-            ))}
+                  <td
+                    className={
+                      config.kind === "inquiry" ? "truncate p-3" : "p-3"
+                    }
+                    title={record.country || undefined}
+                  >
+                    {record.country || "—"}
+                  </td>
+                  {config.kind === "inquiry" ? (
+                    <>
+                      <td
+                        className="p-3 text-xs"
+                        title={formatDate(record.submitted_at)}
+                      >
+                        {record.submitted_at
+                          ? new Date(record.submitted_at).toLocaleDateString(
+                              "zh-CN",
+                            )
+                          : "—"}
+                      </td>
+                      <td className="min-w-0 p-3">
+                        {record.email && (
+                          <div className="truncate" title={record.email}>
+                            {record.email}
+                          </div>
+                        )}
+                        {record.whatsapp && (
+                          <div
+                            className="truncate text-xs text-muted-foreground"
+                            title={`WhatsApp: ${record.whatsapp}`}
+                          >
+                            WhatsApp: {record.whatsapp}
+                          </div>
+                        )}
+                        {!record.email && !record.whatsapp && "—"}
+                      </td>
+                    </>
+                  ) : (
+                    <ContactCell record={record} kind={config.kind} />
+                  )}
+                  {config.kind === "outbound" && (
+                    <>
+                      <td className="p-3">{record.brand_name}</td>
+                      <td className="p-3">
+                        {record.purchasing_categories?.join(", ")}
+                      </td>
+                      <td className="p-3">{record.grade}</td>
+                    </>
+                  )}
+                  <td className="p-3">
+                    {config.kind === "inquiry" ? (
+                      <InlineStatusSelect
+                        resource={resource}
+                        showAge
+                        statusChangedAt={record.status_changed_at}
+                        recordId={String(record.id)}
+                        recordLabel={record.document_number}
+                        status={record.status}
+                        choices={statusOptions("website_inquiry")}
+                        onUpdated={selection.clear}
+                        formatError={errorMessage}
+                      />
+                    ) : (
+                      relationshipStatusLabel(record.status)
+                    )}
+                  </td>
+                  <td
+                    className={
+                      config.kind === "inquiry" ? "truncate p-3" : "p-3"
+                    }
+                  >
+                    {record.owner_id
+                      ? userDisplayName(
+                          owners.data?.find(
+                            (owner) => owner.user_id === record.owner_id,
+                          ),
+                        )
+                      : "未分配"}
+                  </td>
+                  {config.kind !== "customer" && (
+                    <FollowupCells record={record} kind={config.kind} />
+                  )}
+                  {config.kind === "customer" ? (
+                    <td className="p-3">
+                      <CustomerActions
+                        ids={[String(record.id)]}
+                        record={record}
+                        onView={() => {
+                          open(String(record.id));
+                        }}
+                        onEdit={() => {
+                          const next = new URLSearchParams(params);
+                          next.set("record", String(record.id));
+                          next.set("customerTab", "客户资料");
+                          setParams(next);
+                        }}
+                        onDone={selection.clear}
+                      />
+                    </td>
+                  ) : (
+                    <td className={config.kind === "inquiry" ? "p-2" : "p-3"}>
+                      <RecordDelete
+                        kind={
+                          config.kind === "inquiry"
+                            ? "website_inquiry"
+                            : "outbound"
+                        }
+                        id={String(record.id)}
+                        label={String(
+                          record.document_number || record.name || record.id,
+                        )}
+                        onDeleted={() => {
+                          selection.clear();
+                          if (data.length === 1 && page > 1) setPage(page - 1);
+                        }}
+                      />
+                    </td>
+                  )}
+                </tr>
+              ))}
           </tbody>
         </table>
         {!isPending && !error && data.length === 0 && (

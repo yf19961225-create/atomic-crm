@@ -581,8 +581,12 @@ it("saves and clears existing factory dates only through the versioned control",
   await screen.getByRole("button", { name: "保存日期", exact: true }).click();
   await expect.poll(() => due).toBe("2026-10-25T15:59:59.999Z");
   await screen.getByText("更多设置", { exact: true }).click();
-  await screen.getByRole("button", { name: "清除已保存日期", exact: true }).click();
-  await screen.getByRole("button", { name: "确认清除日期", exact: true }).click();
+  await screen
+    .getByRole("button", { name: "清除已保存日期", exact: true })
+    .click();
+  await screen
+    .getByRole("button", { name: "确认清除日期", exact: true })
+    .click();
   await expect.poll(() => due).toBeNull();
   expect(
     rpc.mock.calls.filter(
