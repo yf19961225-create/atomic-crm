@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { Button } from "@/components/ui/button";
 
 export function SearchInput({
@@ -7,6 +8,7 @@ export function SearchInput({
   onClear,
   busy = false,
   label = "搜索业务记录",
+  autoSubmitMs,
 }: {
   value: string;
   onChange: (value: string) => void;
@@ -14,7 +16,26 @@ export function SearchInput({
   onClear?: () => void;
   busy?: boolean;
   label?: string;
+  /** Search while typing: submit after the input has been idle this long. */
+  autoSubmitMs?: number;
 }) {
+  const submitRef = useRef(onSubmit);
+  submitRef.current = onSubmit;
+  const lastSubmitted = useRef(value.trim());
+  useEffect(() => {
+    if (!autoSubmitMs) return;
+    const next = value.trim();
+    if (next === lastSubmitted.current) return;
+    const timer = setTimeout(() => {
+      lastSubmitted.current = next;
+      submitRef.current?.(next);
+    }, autoSubmitMs);
+    return () => clearTimeout(timer);
+  }, [value, autoSubmitMs]);
+  const submit = (next: string) => {
+    lastSubmitted.current = next;
+    onSubmit?.(next);
+  };
   return (
     <div className="ds-search-input flex min-w-0 flex-wrap items-end gap-2">
       <label>
@@ -33,17 +54,24 @@ export function SearchInput({
             )
               return;
             event.preventDefault();
-            onSubmit?.(value.trim());
+            submit(value.trim());
           }}
           placeholder="搜索单号、客户、联系方式、SKU、产品或备注"
         />
       </label>
       {onSubmit && onClear && (
         <>
-          <Button type="button" onClick={() => onSubmit(value.trim())}>
+          <Button type="button" onClick={() => submit(value.trim())}>
             {busy ? "搜索中…" : "搜索"}
           </Button>
-          <Button type="button" variant="outline" onClick={onClear}>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              lastSubmitted.current = "";
+              onClear();
+            }}
+          >
             清空
           </Button>
         </>

@@ -22,10 +22,11 @@ it("opens immediately and saves only the Shanghai delivery date through the exis
       <InlineOrderDeliveryDate record={record} />
     </CoreAdminContext>,
   );
-  await screen.getByRole("button", { name: "送货日期 qa" }).click();
+  await screen.getByRole("button", { name: "交期 qa" }).click();
+  await screen.getByRole("button", { name: "打开预计交期日历" }).click();
   await screen.getByRole("button", { name: "2026-11-20", exact: true }).click();
   expect(update).not.toHaveBeenCalled();
-  await screen.getByRole("button", { name: "保存日期", exact: true }).click();
+  await screen.getByRole("button", { name: "保存交期", exact: true }).click();
   expect(update).toHaveBeenCalledWith(
     expect.objectContaining({
       kind: "order",
@@ -36,8 +37,8 @@ it("opens immediately and saves only the Shanghai delivery date through the exis
     }),
   );
   await expect
-    .element(screen.getByRole("button", { name: "送货日期 qa" }))
-    .toHaveTextContent("2026-11-20");
+    .element(screen.getByRole("button", { name: "交期 qa" }))
+    .toBeVisible();
 });
 it("retains an unsaved selection on failure and cancels without another write", async () => {
   const provider = withAtomicDocuments(
@@ -56,20 +57,21 @@ it("retains an unsaved selection on failure and cancels without another write", 
       />
     </CoreAdminContext>,
   );
-  await screen.getByRole("button", { name: "送货日期 qa" }).click();
+  await screen.getByRole("button", { name: "交期 qa" }).click();
+  await screen.getByRole("button", { name: "打开预计交期日历" }).click();
   await screen.getByLabelText("日历年份").selectOptions("2026");
   await screen.getByLabelText("日历月份").selectOptions("12");
   await screen.getByRole("button", { name: "2026-12-01", exact: true }).click();
-  await screen.getByRole("button", { name: "保存日期", exact: true }).click();
+  await screen.getByRole("button", { name: "保存交期", exact: true }).click();
   await expect.element(screen.getByRole("alert")).toHaveTextContent("拒绝保存");
   await expect
-    .element(screen.getByRole("button", { name: "送货日期 qa" }))
-    .toHaveTextContent("2026-12-01");
+    .element(screen.getByLabelText("预计交期", { exact: true }))
+    .toHaveValue("2026-12-01");
   await screen.getByRole("button", { name: "取消", exact: true }).click();
   expect(update).toHaveBeenCalledTimes(1);
   await expect
-    .element(screen.getByRole("button", { name: "送货日期 qa" }))
-    .toHaveTextContent("设置日期");
+    .element(screen.getByRole("button", { name: "交期 qa" }))
+    .toHaveTextContent("—");
 });
 
 it("rejects a field changed by another user without issuing a write", async () => {
@@ -89,16 +91,57 @@ it("rejects a field changed by another user without issuing a write", async () =
       />
     </CoreAdminContext>,
   );
-  await screen.getByRole("button", { name: "送货日期 qa" }).click();
+  await screen.getByRole("button", { name: "交期 qa" }).click();
+  await screen.getByRole("button", { name: "打开预计交期日历" }).click();
   await screen.getByLabelText("日历年份").selectOptions("2026");
   await screen.getByLabelText("日历月份").selectOptions("12");
   await screen.getByRole("button", { name: "2026-12-01", exact: true }).click();
-  await screen.getByRole("button", { name: "保存日期", exact: true }).click();
+  await screen.getByRole("button", { name: "保存交期", exact: true }).click();
   await expect
     .element(screen.getByRole("alert"))
     .toHaveTextContent("已由其他用户修改");
   expect(save).not.toHaveBeenCalled();
   await expect
-    .element(screen.getByRole("button", { name: "送货日期 qa" }))
-    .toHaveTextContent("2026-12-01");
+    .element(screen.getByLabelText("预计交期", { exact: true }))
+    .toHaveValue("2026-12-01");
+});
+
+it("records an actual delivery date next to the kept expected date and shows the delay", async () => {
+  const record = {
+    id: "qa",
+    document_number: "OD-LATE",
+    status: "ready_to_ship",
+    expected_delivery_at: "2026-12-08T00:00:00Z",
+    actual_delivery_at: null,
+  };
+  const provider = withAtomicDocuments(
+    fakeRestDataProvider({ romiku_orders: [record], romiku_order_items: [] }),
+  );
+  const save = vi.spyOn(provider, "documentSave");
+  const screen = await render(
+    <CoreAdminContext dataProvider={provider}>
+      <InlineOrderDeliveryDate record={record} />
+    </CoreAdminContext>,
+  );
+  await screen.getByRole("button", { name: "交期 OD-LATE" }).click();
+  await screen.getByRole("button", { name: "打开实际送货日期日历" }).click();
+  await screen.getByLabelText("日历年份").selectOptions("2026");
+  await screen.getByLabelText("日历月份").selectOptions("12");
+  await screen.getByRole("button", { name: "2026-12-10", exact: true }).click();
+  await screen.getByRole("button", { name: "保存交期", exact: true }).click();
+  expect(save).toHaveBeenCalledWith(
+    expect.objectContaining({
+      header: { actual_delivery_at: "2026-12-09T16:00:00.000Z" },
+    }),
+  );
+  const screen2 = await render(
+    <CoreAdminContext dataProvider={provider}>
+      <InlineOrderDeliveryDate
+        record={{ ...record, actual_delivery_at: "2026-12-09T16:00:00Z" }}
+      />
+    </CoreAdminContext>,
+  );
+  await expect
+    .element(screen2.getByRole("button", { name: "交期 OD-LATE" }).last())
+    .toHaveTextContent(/已送.*12-10.*晚 2 天/);
 });

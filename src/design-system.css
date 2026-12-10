@@ -748,3 +748,106 @@ body:has(.romiku-ds) .ds-detail-drawer th {
 .romiku-ds fieldset {
   min-width: 0;
 }
+
+/* Status badges: one colour family per workflow status (see statusTone.ts). */
+.romiku-ds [data-status-tone],
+[data-status-tone] {
+  --tone-bg: #eef1f5;
+  --tone-fg: #4b5567;
+  border-radius: 999px;
+  border: 0;
+  background-color: var(--tone-bg);
+  color: var(--tone-fg);
+  font-weight: 500;
+  font-size: 13px;
+  line-height: 22px;
+  padding: 1px 10px;
+  white-space: nowrap;
+}
+.romiku-ds select[data-status-tone] {
+  height: auto;
+  padding-right: 26px;
+  cursor: pointer;
+}
+[data-status-tone="blue"] {
+  --tone-bg: #e6efff;
+  --tone-fg: #2455d6;
+}
+[data-status-tone="purple"] {
+  --tone-bg: #efeaff;
+  --tone-fg: #5b3fd1;
+}
+[data-status-tone="amber"] {
+  --tone-bg: #fff3dc;
+  --tone-fg: #a15c00;
+}
+[data-status-tone="teal"] {
+  --tone-bg: #dff6f3;
+  --tone-fg: #0b7c70;
+}
+[data-status-tone="orange"] {
+  --tone-bg: #ffeadf;
+  --tone-fg: #b8480f;
+}
+[data-status-tone="green"] {
+  --tone-bg: #e3f5e6;
+  --tone-fg: #1d7a35;
+}
+[data-status-tone="closed"] {
+  --tone-bg: #f1f2f4;
+  --tone-fg: #8a94a3;
+  text-decoration: line-through;
+}
+
+/* Small inline tags (dates, hints). */
+.ds-tag {
+  display: inline-block;
+  border-radius: 5px;
+  padding: 0 6px;
+  font-size: 12px;
+  line-height: 20px;
+  white-space: nowrap;
+  background: #eef1f5;
+  color: var(--ds-muted);
+}
+.ds-tag[data-tone="danger"] {
+  background: #fde7e7;
+  color: #c62828;
+  font-weight: 600;
+}
+.ds-tag[data-tone="ok"] {
+  background: #e3f5e6;
+  color: #1d7a35;
+}
+.ds-tag[data-tone="warn"] {
+  background: #fff3dc;
+  color: #a15c00;
+}
+.ds-tag[data-tone="info"] {
+  background: var(--ds-blue-soft);
+  color: var(--ds-blue);
+}
+
+/* Sortable table headers. */
+.ds-sort-header {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.ds-sort-header:hover {
+  color: var(--ds-ink);
+}
+.ds-sort-header [data-arrow] {
+  font-size: 10px;
+  opacity: 0.35;
+}
+.ds-sort-header[data-active="true"] [data-arrow] {
+  opacity: 1;
+  color: var(--ds-blue);
+}

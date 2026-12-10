@@ -120,12 +120,6 @@ it.each([
     component: <DocumentList kind="pi" />,
   },
   {
-    label: "订单",
-    resource: "romiku_order_totals",
-    type: "order",
-    component: <DocumentList kind="order" />,
-  },
-  {
     label: "装箱与发运",
     resource: "romiku_packing_lists",
     type: "packing",
@@ -174,6 +168,50 @@ it.each([
     await expect.element(screen.getByText("BASE")).toBeVisible();
   },
 );
+
+it("searches orders while typing once the input is idle, and clears to the default list", async () => {
+  const provider = fakeRestDataProvider({
+    romiku_order_totals: [
+      { id: "base", document_number: "BASE", status: "draft" },
+    ],
+    romiku_orders: [],
+  });
+  rpc.mockResolvedValue({
+    data: {
+      groups: [
+        {
+          resource_type: "order",
+          total_count: 0,
+          limit: 25,
+          offset: 0,
+          has_more: false,
+          items: [],
+        },
+      ],
+    },
+    error: null,
+  });
+  const screen = await render(
+    <MemoryRouter>
+      <CoreAdminContext dataProvider={provider}>
+        <DocumentList kind="order" />
+      </CoreAdminContext>
+    </MemoryRouter>,
+  );
+  const input = screen.getByRole("searchbox", { name: "搜索订单" });
+  await input.fill("BQV10");
+  await expect.poll(() => rpc.mock.calls.length).toBe(1);
+  expect(rpc.mock.calls[0][1]).toMatchObject({
+    query: "BQV10",
+    resource_types: ["order"],
+    offset: 0,
+  });
+  await screen.getByRole("button", { name: "清空", exact: true }).click();
+  await expect.element(input).toHaveValue("");
+  await expect.element(screen.getByText("BASE")).toBeVisible();
+  await new Promise((resolve) => setTimeout(resolve, 700));
+  expect(rpc).toHaveBeenCalledTimes(1);
+});
 
 it("keeps old quote rows during explicit searches and ignores a late older result", async () => {
   const releases = new Map<string, (value: unknown) => void>();

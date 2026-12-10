@@ -22,6 +22,9 @@ import { OrderCustomerArchive } from "../customers/OrderCustomerArchive";
 import { RecordDelete } from "../shared/RecordDelete";
 import { useModuleSearch, useRetainedRows } from "../search/useBusinessSearch";
 import { SearchInput } from "../search/SearchInput";
+import { useListParams } from "../shared/useListParams";
+import { SortHeader } from "../shared/SortHeader";
+import { formatMoney } from "../shared/displayFormat";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { useDataProvider, useGetList, useGetOne, type RaRecord } from "ra-core";
@@ -111,13 +114,36 @@ function DocumentSources({ record }: { record: RaRecord }) {
     </div>
   );
 }
+function OrderRemaining({ record }: { record: RaRecord }) {
+  const remaining = Number(record.remaining_amount);
+  if (
+    record.status !== "voided" &&
+    Number.isFinite(remaining) &&
+    remaining <= 0
+  )
+    return (
+      <span className="rounded border px-1.5 text-xs text-muted-foreground">
+        已结清
+      </span>
+    );
+  return (
+    <>
+      <span className="font-semibold tabular-nums text-[#b8480f]">
+        {formatMoney(record.currency, record.remaining_amount)}
+      </span>
+      {record.status === "completed" && (
+        <span className="block text-xs text-[#a15c00]">已完成但未结清</span>
+      )}
+    </>
+  );
+}
 export function DocumentList({ kind }: { kind: DocumentKind }) {
   const config = documentConfig[kind];
-  const [page, setPage] = useState(1),
-    [searchInput, setSearchInput] = useState(""),
-    [committedSearch, setCommittedSearch] = useState(""),
-    [status, setStatus] = useState("");
-  const [showArchived, setShowArchived] = useState(false);
+  const list = useListParams({ field: "created_at", order: "DESC" });
+  const { page, status, sort, setPage } = list;
+  const committedSearch = list.search;
+  const showArchived = list.archived;
+  const [searchInput, setSearchInput] = useState(committedSearch);
   const searchResult = useModuleSearch(
     kind,
     config.totals,
@@ -129,7 +155,7 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
     config.totals,
     {
       pagination: { page, perPage: 25 },
-      sort: { field: "created_at", order: "DESC" },
+      sort,
       filter: {
         ...(status ? { status } : {}),
         ...(kind === "order" && !showArchived
@@ -175,36 +201,27 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
           <Link to={`${config.path}/new`}>新建{config.label}</Link>
         </Button>
       </div>
-      <p className="text-muted-foreground">
-        独立保存采购方、产品和商务快照，并保留来源历史。
-      </p>
-      {kind === "order" && (
-        <label data-document-read-control className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showArchived}
-            onChange={(e) => {
-              setShowArchived(e.target.checked);
-              setPage(1);
-            }}
-          />
-          显示已归档订单
-        </label>
+      {kind === "pi" && (
+        <p className="text-muted-foreground">
+          独立保存采购方、产品和商务快照，并保留来源历史。
+        </p>
       )}
-      <div data-document-read-control className="ds-list-toolbar flex gap-4">
+      <div
+        data-document-read-control
+        className="ds-list-toolbar flex flex-wrap items-end gap-4"
+      >
         <SearchInput
           label={`搜索${config.plural}`}
           value={searchInput}
           onChange={setSearchInput}
+          autoSubmitMs={kind === "order" ? 500 : undefined}
           onSubmit={(next) => {
             if (next === committedSearch && page === 1) void refetch();
-            setCommittedSearch(next);
-            setPage(1);
+            list.setSearch(next);
           }}
           onClear={() => {
             setSearchInput("");
-            setCommittedSearch("");
-            setPage(1);
+            list.setSearch("");
           }}
           busy={isFetching}
         />
@@ -213,10 +230,7 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
           <select
             className="rounded border p-2"
             value={status}
-            onChange={(event) => {
-              setStatus(event.target.value);
-              setPage(1);
-            }}
+            onChange={(event) => list.setStatus(event.target.value)}
           >
             <option value="">全部状态</option>
             {[...config.statuses, ...(kind === "order" ? ["voided"] : [])].map(
@@ -228,6 +242,16 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
             )}
           </select>
         </label>
+        {kind === "order" && (
+          <label className="flex items-center gap-2 self-center text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={showArchived}
+              onChange={(e) => list.setArchived(e.target.checked)}
+            />
+            显示已归档
+          </label>
+        )}
       </div>
       <BulkActions
         kind={kind}
@@ -250,17 +274,36 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
           <thead className="bg-muted">
             <tr>
               <th className="p-3">{selection.header}</th>
-              {[
-                config.label,
-                "采购方",
-                ...(kind === "order"
-                  ? ["状态", "送货日期", "订单日期"]
-                  : ["来源", "状态", "日期"]),
-                "合计",
-                ...(kind === "order" ? ["待收款"] : []),
-              ].map((label) => (
-                <th className="p-3" key={label}>
-                  {label}
+              {(
+                [
+                  [config.label, "document_number"],
+                  ["采购方", ""],
+                  ...(kind === "order"
+                    ? [
+                        ["状态", "status"],
+                        ["交期", "expected_delivery_at"],
+                        ["订单日期", "document_date"],
+                      ]
+                    : [
+                        ["来源", ""],
+                        ["状态", "status"],
+                        ["日期", "document_date"],
+                      ]),
+                  ["合计", "total"],
+                  ...(kind === "order" ? [["待收款", "remaining_amount"]] : []),
+                ] as [string, string][]
+              ).map(([label, field]) => (
+                <th
+                  className={`whitespace-nowrap p-3 ${["total", "remaining_amount"].includes(field) ? "text-right" : ""}`}
+                  key={label}
+                >
+                  <SortHeader
+                    field={field}
+                    label={label}
+                    sort={sort}
+                    onSort={list.toggleSort}
+                    disabled={!field || !!committedSearch}
+                  />
                 </th>
               ))}
               <th className="p-3">操作</th>
@@ -309,14 +352,15 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                     <InlineOrderDeliveryDate record={record} />
                   </td>
                 )}
-                <td className="p-3">{record.document_date}</td>
-                <td className="p-3">
-                  {record.currency} {Number(record.total).toFixed(2)}
+                <td className="p-3 whitespace-nowrap tabular-nums">
+                  {record.document_date}
+                </td>
+                <td className="p-3 text-right whitespace-nowrap tabular-nums">
+                  {formatMoney(record.currency, record.total)}
                 </td>
                 {kind === "order" && (
-                  <td className="p-3">
-                    {record.currency}{" "}
-                    {Number(record.remaining_amount).toFixed(2)}
+                  <td className="p-3 text-right whitespace-nowrap">
+                    <OrderRemaining record={record} />
                   </td>
                 )}
                 <td className="p-3">
