@@ -383,7 +383,7 @@ it("creates an independent Packing List with saved date and empty Buyer", async 
   await screen.getByLabelText("直接创建 / 不关联订单", { exact: true }).click();
   await screen.getByRole("button", { name: "创建装箱单", exact: true }).click();
   await expect
-    .element(screen.getByText("独立装箱单：未关联订单。", { exact: true }))
+    .element(screen.getByText("独立装箱单", { exact: true }))
     .toBeVisible();
   await expect
     .element(screen.getByText("从产品库添加产品", { exact: true }))

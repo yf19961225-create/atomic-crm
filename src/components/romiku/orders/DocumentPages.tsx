@@ -51,6 +51,7 @@ import { quoteTotals } from "../quotes/quoteWorkflow";
 import { OrderPayments } from "../payments/OrderPayments";
 import { DocumentConversion } from "./DocumentConversion";
 import { OrderFlowChain, OrderSummaryBar } from "./OrderOverview";
+import { PiFlowChain, PiSummaryBar } from "../pi/PiOverview";
 import {
   createDocument,
   documentConfig,
@@ -850,7 +851,7 @@ function DocumentEditor({
         event.preventDefault();
       }}
     >
-      {kind === "order" ? "← " : ""}返回{config.plural}
+      ← 返回{config.plural}
     </Link>
   );
   const headerErrorNotice = headerError && (
@@ -1153,65 +1154,79 @@ function DocumentEditor({
       </section>
     );
   }
+  // PI: same layout as the order page, every tab mounted to keep edits.
+  const piPane = "space-y-4 pt-2 data-[state=inactive]:hidden";
   return (
     <section className={"ds-order-editor ds-page space-y-4"}>
       <AtomicSaveRecovery kind={kind} documentId={String(record.id)} />
-      {backLink}
-      <div className="ds-page-heading flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold">
-            {documentTitle(record, `草稿${config.label}`)}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            正式编号：{record.document_number || "—"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {editActions}
-          {deleteAction}
-        </div>
-      </div>
+      <div className="text-sm">{backLink}</div>
+      <PiSummaryBar
+        record={record}
+        total={totals.total}
+        title={documentTitle(record, `草稿${config.label}`)}
+        actions={
+          <>
+            {editActions}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={session.editing || !itemsReady}
+              onClick={() => void exportPi()}
+            >
+              导出 XLSX
+            </Button>
+            {deleteAction}
+          </>
+        }
+      />
       {headerErrorNotice}
-      <DocumentSources record={record} />
-      <div className="flex gap-4">
-        <DocumentConversion
-          source="pi"
-          sourceId={String(record.id)}
-          expectedSourceRevision={Number(record.revision)}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          disabled={session.editing || !itemsReady}
-          onClick={() => void exportPi()}
-        >
-          导出 XLSX
-        </Button>
-      </div>
-      <p className="text-muted-foreground text-sm">
-        修改仅应用于此{config.label}的快照；来源单据保留原始值。
-      </p>
-      <StatusHistoryPanel resourceType={kind} resourceId={String(record.id)} />
-      {languageSelector}
-      {headerSummary}
-      {exportDetails}
-      {financialSummary}
-      {depositSummary}
-      <Tabs defaultValue="items" className="space-y-4">
-        <TabsList className="flex h-auto flex-wrap">
-          <TabsTrigger value="items">产品项</TabsTrigger>
+      <PiFlowChain record={record} />
+      <DocumentConversion
+        source="pi"
+        sourceId={String(record.id)}
+        expectedSourceRevision={Number(record.revision)}
+      />
+      <Tabs defaultValue="items" className="space-y-2">
+        <TabsList className="flex h-auto flex-wrap justify-start">
+          <TabsTrigger value="items">产品明细</TabsTrigger>
+          <TabsTrigger value="payments">收款条件</TabsTrigger>
           {tabs.map((tab) => (
             <TabsTrigger key={tab.name} value={tab.name}>
               {tab.name}
             </TabsTrigger>
           ))}
+          <TabsTrigger value="history">记录</TabsTrigger>
         </TabsList>
-        <TabsContent value="items">{lineItems}</TabsContent>
-        {tabs.map((tab) => (
-          <TabsContent key={tab.name} value={tab.name}>
+        <TabsContent forceMount value="items" className={piPane}>
+          {languageSelector}
+          {lineItems}
+          {financialSummary}
+        </TabsContent>
+        <TabsContent forceMount value="payments" className={piPane}>
+          {depositSummary}
+        </TabsContent>
+        {tabs.map((tab, index) => (
+          <TabsContent
+            forceMount
+            key={tab.name}
+            value={tab.name}
+            className={piPane}
+          >
+            {index === 0 && headerSummary}
+            {index === 1 && exportDetails}
             {fieldForm(tab.fields)}
           </TabsContent>
         ))}
+        <TabsContent forceMount value="history" className={piPane}>
+          <p className="text-muted-foreground text-sm">
+            修改仅应用于此{config.label}的快照；来源单据保留原始值。
+          </p>
+          <DocumentSources record={record} />
+          <StatusHistoryPanel
+            resourceType={kind}
+            resourceId={String(record.id)}
+          />
+        </TabsContent>
       </Tabs>
       {footer}
     </section>

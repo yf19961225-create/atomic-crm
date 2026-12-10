@@ -56,7 +56,10 @@ it("defaults to ongoing parent pages and expands bounded complete child history"
     "romiku_list_production_order_groups",
     expect.objectContaining({ p_view: "ongoing", p_page: 1, p_page_size: 25 }),
   );
-  expect(read).not.toHaveBeenCalled();
+  // Only the overview counts (one-row pages) may read before expanding.
+  expect(
+    read.mock.calls.filter(([, params]) => params.pagination?.perPage !== 1),
+  ).toHaveLength(0);
   await screen.getByRole("button", { name: "展开 OD-QA", exact: true }).click();
   await expect
     .element(screen.getByRole("link", { name: "PO-0", exact: true }))

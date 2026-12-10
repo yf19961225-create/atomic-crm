@@ -38,6 +38,7 @@ import { normalizePackingExportModel } from "../packing/packingExportModel";
 import { renderPackingXlsx } from "../packing/packingXlsxRenderer";
 import { productionStatusChoices } from "../commercialLabels";
 import { InlineStatusSelect } from "../shared/InlineStatusSelect";
+import { PackingSummaryBar } from "../packing/PackingSummaryBar";
 import { normalizeProductionExportModel } from "./productionExportModel";
 import { renderProductionXlsx } from "./productionXlsxRenderer";
 import { hydrateProductionMarkingImages } from "../marking/markingAssets";
@@ -639,36 +640,32 @@ function FulfillmentEditor({
       {kind === "packing" && (
         <AtomicSaveRecovery kind="packing" documentId={String(record.id)} />
       )}
-      <Link className="underline" to={config.path}>
-        返回{config.plural}
+      <Link className="text-sm underline" to={config.path}>
+        ← 返回{config.plural}
       </Link>
-      <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">
-          {record.document_number || config.label}
-        </h1>
-        <RecordDelete
-          kind={kind}
-          id={String(record.id)}
-          label={String(record.document_number || config.label)}
-          redirectTo={config.path}
-          disabled={busy || exporting}
-        />
-      </div>
-
-      <StatusHistoryPanel
-        resourceType="packing"
-        resourceId={String(record.id)}
+      <PackingSummaryBar
+        record={record}
+        items={items.data}
+        actions={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!items.data || exporting}
+              onClick={exportPackingXlsx}
+            >
+              导出 Packing XLSX
+            </Button>
+            <RecordDelete
+              kind={kind}
+              id={String(record.id)}
+              label={String(record.document_number || config.label)}
+              redirectTo={config.path}
+              disabled={busy || exporting}
+            />
+          </>
+        }
       />
-      {kind === "packing" && !record.order_id ? (
-        <p>独立装箱单：未关联订单。</p>
-      ) : (
-        <p>
-          来源订单：{" "}
-          <Link className="underline" to={`/orders/${record.order_id}`}>
-            {record.order_id}
-          </Link>
-        </p>
-      )}
       <details>
         <summary className="cursor-pointer">{config.label}详情</summary>
         <form className="space-y-4 py-4" onSubmit={save}>
@@ -732,14 +729,6 @@ function FulfillmentEditor({
             editable={!busy && !exporting}
             onChange={setValues}
           />
-          <Button
-            type="button"
-            variant="outline"
-            disabled={!items.data || exporting}
-            onClick={exportPackingXlsx}
-          >
-            导出 Packing XLSX
-          </Button>
         </div>
       )}
       {items.error ? (
@@ -758,6 +747,10 @@ function FulfillmentEditor({
           onSaved={items.refetch}
         />
       )}
+      <StatusHistoryPanel
+        resourceType="packing"
+        resourceId={String(record.id)}
+      />
     </section>
   );
 }
