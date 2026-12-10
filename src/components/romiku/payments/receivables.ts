@@ -1,4 +1,5 @@
 import type { RaRecord } from "ra-core";
+import { balanceDueDay } from "../orders/creditTerms";
 import { daysBetween, shanghaiDay } from "../shared/displayFormat";
 
 const closedStatuses = new Set(["voided", "cancelled"]);
@@ -36,7 +37,7 @@ export function receivableRows(orders: RaRecord[], today: string) {
     const depositShort = Number(order.deposit_remaining) > 0;
     const dueDay = depositShort
       ? (shanghaiDay(order.deposit_due_at) ?? shanghaiDay(order.due_at))
-      : (shanghaiDay(order.balance_due_at) ?? shanghaiDay(order.due_at));
+      : balanceDueDay(order);
     const buyer = (order.counterparty_snapshot ?? {}) as Record<
       string,
       unknown

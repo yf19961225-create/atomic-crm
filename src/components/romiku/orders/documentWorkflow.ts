@@ -6,6 +6,7 @@ import { statusOptions } from "../shared/workflowStatus";
 import type { DataProvider } from "ra-core";
 import type { Values } from "../outbound/WorkflowFields";
 import { quoteHeaderWrite } from "../quotes/quoteWorkflow";
+import { validateCreditDays } from "./creditTerms";
 import {
   defaultOrderExportSnapshot,
   withOrderExportSnapshot,
@@ -106,6 +107,9 @@ export function documentHeaderWrite(kind: DocumentKind, values: Values) {
   // Reuse commercial validation; PI validity belongs to its independent terms snapshot.
   const { status, valid_until: _validity, ...commercial } = values;
   const write = quoteHeaderWrite(commercial);
+  validateCreditDays(
+    (values.terms_snapshot as Values | undefined)?.credit_days,
+  );
   if (status !== undefined) {
     if (
       !documentConfig[kind].statuses.includes(String(status)) &&

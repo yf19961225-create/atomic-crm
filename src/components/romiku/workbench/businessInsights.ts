@@ -1,4 +1,5 @@
 import type { RaRecord } from "ra-core";
+import { balanceDue } from "../orders/creditTerms";
 import { daysBetween, shanghaiDay } from "../shared/displayFormat";
 
 /** Orders whose goods are committed but not yet delivered. */
@@ -25,11 +26,15 @@ export function inTransitAmounts(orders: RaRecord[]) {
     );
 }
 
-/** Date the unpaid balance is due: balance due date, else the general one. */
-const dueDayOf = (order: RaRecord) =>
-  shanghaiDay(order.balance_due_at) ??
-  shanghaiDay(order.due_at) ??
-  shanghaiDay(order.deposit_due_at);
+/**
+ * Date the unpaid balance is due: credit term after delivery, else the balance
+ * due date, else the general one. Credit orders not yet delivered are not due.
+ */
+const dueDayOf = (order: RaRecord) => {
+  const due = balanceDue(order);
+  if (due.kind === "after_delivery") return null;
+  return due.day ?? shanghaiDay(order.deposit_due_at);
+};
 
 export type AgingBucket = { current: number; within30: number; over30: number };
 

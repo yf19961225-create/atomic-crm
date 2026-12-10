@@ -637,6 +637,7 @@ const termsFields: Field[] = [
   { key: "discount", label: "折扣" },
   { key: "deposit_due_at", label: "定金到期日" },
   { key: "balance_due_at", label: "尾款到期日" },
+  { key: "terms_snapshot.credit_days", label: "账期（送货后天数）" },
 ];
 function DocumentEditor({
   kind,

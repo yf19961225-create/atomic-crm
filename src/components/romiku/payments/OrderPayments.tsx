@@ -12,6 +12,18 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
+import { balanceDue, creditDays } from "../orders/creditTerms";
+
+/** "2027-01-09（账期 30 天）", "送货后 30 天", or the saved date. */
+function balanceDueText(order: RaRecord) {
+  const days = creditDays(order);
+  const due = balanceDue(order);
+  if (due.kind === "after_delivery") return `送货后 ${due.days} 天`;
+  if (due.fromCredit) return `${due.day}（账期 ${days} 天）`;
+  return order.balance_due_at
+    ? new Date(order.balance_due_at).toLocaleString()
+    : "—";
+}
 import { useState } from "react";
 import { useDataProvider, type RaRecord } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -91,10 +103,7 @@ export function OrderPayments({
         {order.deposit_due_at
           ? new Date(order.deposit_due_at).toLocaleString()
           : "—"}{" "}
-        · 尾款到期日：{" "}
-        {order.balance_due_at
-          ? new Date(order.balance_due_at).toLocaleString()
-          : "—"}
+        · 尾款到期日：{balanceDueText(order)}
       </p>
       <div className="overflow-auto">
         <table className="w-full text-left text-sm">
