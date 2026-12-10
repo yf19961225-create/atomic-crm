@@ -26,7 +26,7 @@ import { useListParams } from "../shared/useListParams";
 import { SortHeader } from "../shared/SortHeader";
 import { formatMoney } from "../shared/displayFormat";
 import { useRef, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDataProvider, useGetList, useGetOne, type RaRecord } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
@@ -638,6 +638,8 @@ function DocumentEditor({
   headerReady: boolean;
   headerError: boolean;
 }) {
+  const [searchParams] = useSearchParams();
+  const initialTab = searchParams.get("tab");
   const cache = useQueryClient();
   const config = documentConfig[kind],
     provider = useDataProvider();
@@ -1090,7 +1092,10 @@ function DocumentEditor({
         {headerErrorNotice}
         <OrderFlowChain record={record} />
         {missingCodesNotice}
-        <Tabs defaultValue="items" className="space-y-2">
+        <Tabs
+          defaultValue={initialTab === "payments" ? "payments" : "items"}
+          className="space-y-2"
+        >
           <TabsList className="flex h-auto flex-wrap justify-start">
             <TabsTrigger value="items">产品明细</TabsTrigger>
             <TabsTrigger value="payments">收款</TabsTrigger>

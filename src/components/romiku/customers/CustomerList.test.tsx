@@ -93,6 +93,10 @@ it("selects only the current page, clears selection on scope changes, and resolv
     .element(screen.getByRole("tab", { name: "业务记录", exact: true }))
     .toHaveAttribute("aria-selected", "true");
   await expect
-    .element(screen.getByText("状态：停用", { exact: true }))
+    .element(
+      screen
+        .getByRole("region", { name: "客户摘要" })
+        .getByText("停用", { exact: true }),
+    )
     .toBeVisible();
 });
