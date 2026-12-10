@@ -752,12 +752,10 @@ body:has(.romiku-ds) .ds-detail-drawer th {
 /* Status badges: one colour family per workflow status (see statusTone.ts). */
 .romiku-ds [data-status-tone],
 [data-status-tone] {
-  --tone-bg: #eef1f5;
-  --tone-fg: #4b5567;
   border-radius: 999px;
   border: 0;
-  background-color: var(--tone-bg);
-  color: var(--tone-fg);
+  background-color: var(--tone-bg, #eef1f5);
+  color: var(--tone-fg, #4b5567);
   font-weight: 500;
   font-size: 13px;
   line-height: 22px;

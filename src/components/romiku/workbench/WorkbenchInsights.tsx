@@ -273,7 +273,7 @@ export function SourceConversionPanel() {
       {rows.map((row) => (
         <div
           key={row.label}
-          className="my-1.5 grid grid-cols-[104px_minmax(0,1fr)_64px] items-center gap-2 text-sm"
+          className="my-1.5 grid grid-cols-[128px_minmax(0,1fr)_64px] items-center gap-2 text-sm"
         >
           <span>{row.label}</span>
           <div

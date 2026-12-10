@@ -46,8 +46,8 @@ it.each([
       </MemoryRouter>,
     );
     expect(
-      [...document.querySelectorAll("thead th")].map(
-        (cell) => cell.textContent,
+      [...document.querySelectorAll("thead th")].map((cell) =>
+        cell.textContent?.replace(/[↕▲▼]/g, ""),
       ),
     ).toContain(label);
     await expect
