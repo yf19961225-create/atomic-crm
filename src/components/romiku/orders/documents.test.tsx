@@ -261,8 +261,11 @@ it.each([
   await screen.getByLabelText("搜索 SKU 或产品").last().fill("DIRECT");
   await screen.getByText("汇总", { exact: true }).click();
   const numbers = screen.getByRole("spinbutton");
-  await numbers.nth(6).fill("10");
-  await numbers.nth(7).fill("3.50");
+  // The order page shows its line items first; the PI page shows the
+  // summary fields first.
+  const first = path === "orders" ? 2 : 6;
+  await numbers.nth(first).fill("10");
+  await numbers.nth(first + 1).fill("3.50");
   await screen.getByText("汇总", { exact: true }).click();
   await expect
     .element(screen.getByText("合计：USD 35.00", { exact: true }))
@@ -449,7 +452,10 @@ it.each([
       )
     ).data;
     await screen.getByRole("button", { name: "编辑", exact: true }).click();
-    await screen.getByRole("spinbutton").nth(6).fill("200");
+    await screen
+      .getByRole("spinbutton")
+      .nth(path === "orders" ? 2 : 6)
+      .fill("200");
     await screen.getByLabelText("行操作", { exact: true }).click();
     await screen.getByRole("button", { name: "更多详情", exact: true }).click();
     await screen

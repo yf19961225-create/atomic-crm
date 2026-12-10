@@ -3,6 +3,7 @@ import {
   saveDocumentHeaderPatch,
 } from "../commercial/atomicDocumentSave";
 import { StatusAge } from "./StatusAge";
+import { statusTone } from "./statusTone";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useDataProvider } from "ra-core";
@@ -104,6 +105,7 @@ export function InlineStatusSelect({
       <select
         aria-label={`${label} ${recordLabel || recordId}`}
         className="rounded border bg-background px-2 py-1"
+        data-status-tone={statusTone(value)}
         value={value}
         disabled={busy}
         onChange={(event) => void change(event.target.value)}

@@ -50,33 +50,34 @@ it("shows exactly the requested order columns, separate delivery/order dates and
   expect(
     Array.from(document.querySelectorAll("thead th"))
       .slice(1)
-      .map((e) => e.textContent),
+      .map((e) => e.textContent?.replace(/[↕▲▼]/g, "")),
   ).toEqual([
     "订单",
     "采购方",
     "状态",
-    "送货日期",
+    "交期",
     "订单日期",
     "合计",
     "待收款",
     "操作",
   ]);
   await expect
-    .element(screen.getByText("2026-11-01", { exact: true }))
-    .toBeVisible();
+    .element(screen.getByRole("button", { name: "交期 OD-DATE" }))
+    .toHaveTextContent(/预计 (2026-)?11-01/);
   await expect
     .element(screen.getByText("2026-10-20", { exact: true }))
     .toBeVisible();
   await expect
-    .element(screen.getByText("CNY 7370.00", { exact: true }))
+    .element(screen.getByText("CNY 7,370.00", { exact: true }))
     .toBeVisible();
   await expect
-    .element(screen.getByText("CNY 5159.00", { exact: true }))
+    .element(screen.getByText("CNY 5,159.00", { exact: true }))
     .toBeVisible();
   const emptyRow = Array.from(document.querySelectorAll("tbody tr")).find(
     (row) => row.textContent?.includes("OD-EMPTY"),
   );
-  expect(emptyRow?.querySelectorAll("td")[4].textContent).toBe("设置日期");
+  expect(emptyRow?.querySelectorAll("td")[4].textContent).toBe("—");
+  expect(emptyRow?.querySelectorAll("td")[7].textContent).toBe("已结清");
   await expect
     .element(screen.getByRole("combobox", { name: "订单状态" }).first())
     .toBeVisible();
