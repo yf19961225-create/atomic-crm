@@ -1,5 +1,5 @@
-import { useMemo, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { useMemo } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDataProvider } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import FullCalendar from "@fullcalendar/react";
@@ -14,6 +14,8 @@ import { Button } from "@/components/ui/button";
 import { readRelated } from "../outbound/workflow";
 import { OwnerFilter, useOwnerFilter } from "./OwnerFilter";
 import { calendarEvents, sourceHref, type SourceEvent } from "./aggregation";
+import { eventKind, eventKinds, toneColors } from "./eventKinds";
+import { TodayAgenda } from "./TodayAgenda";
 
 export const calendarOptions: Pick<
   CalendarOptions,
@@ -39,9 +41,14 @@ export const calendarOptions: Pick<
 };
 
 export function calendarEventInput(event: SourceEvent): EventInput {
+  const kind = eventKind(event.event_type);
+  const colors = toneColors[kind.tone] ?? toneColors.neutral;
   return {
     id: String(event.id),
     title: event.title,
+    backgroundColor: colors.background,
+    borderColor: colors.border,
+    textColor: colors.text,
     start: event.due_at || undefined,
     allDay: Boolean(event.all_day),
     url: sourceHref(event.source_table, event.source_id),
@@ -61,7 +68,18 @@ export function RomikuCalendar() {
   const provider = useDataProvider();
   const navigate = useNavigate();
   const owner = useOwnerFilter();
-  const [type, setType] = useState("");
+  const [params, setParams] = useSearchParams();
+  const type = params.get("type") || "";
+  const setType = (next: string) =>
+    setParams(
+      (current) => {
+        const copy = new URLSearchParams(current);
+        if (next) copy.set("type", next);
+        else copy.delete("type");
+        return copy;
+      },
+      { replace: true },
+    );
   const query = useQuery({
     queryKey: ["romiku-calendar"],
     queryFn: async () =>
@@ -128,27 +146,54 @@ export function RomikuCalendar() {
           无法加载日历。 <button onClick={() => query.refetch()}>重试</button>
         </p>
       )}
+      <div
+        aria-label="颜色说明"
+        className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground"
+      >
+        {[...new Set(Object.values(eventKinds).map((kind) => kind.tone))].map(
+          (tone) => (
+            <span key={tone} className="inline-flex items-center gap-1.5">
+              <i
+                aria-hidden="true"
+                className="inline-block size-2.5 rounded-sm"
+                style={{ background: toneColors[tone].border }}
+              />
+              {Object.values(eventKinds)
+                .filter((kind) => kind.tone === tone)
+                .map((kind) => kind.label)
+                .join(" / ")}
+            </span>
+          ),
+        )}
+      </div>
       {query.data && (
-        <div className="rounded border bg-background p-3">
-          <FullCalendar
-            {...calendarOptions}
-            events={events}
-            dateClick={dateClick}
-            eventClick={(info) => {
-              info.jsEvent.preventDefault();
-              const event = query.data?.find(
-                (item) => String(item.id) === info.event.id,
-              );
-              if (event)
-                navigate(sourceHref(event.source_table, event.source_id));
-            }}
-            eventContent={(arg) => (
-              <span title={arg.event.extendedProps.eventType}>
-                {arg.timeText ? `${arg.timeText} ` : ""}
-                {arg.event.title}
-              </span>
-            )}
+        <div className="grid items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <TodayAgenda
+            events={calendarEvents(query.data, owner.effectiveOwner, "", "")}
           />
+          <div className="min-w-0 rounded border bg-background p-3">
+            <FullCalendar
+              {...calendarOptions}
+              events={events}
+              dateClick={dateClick}
+              eventClick={(info) => {
+                info.jsEvent.preventDefault();
+                const event = query.data?.find(
+                  (item) => String(item.id) === info.event.id,
+                );
+                if (event)
+                  navigate(sourceHref(event.source_table, event.source_id));
+              }}
+              eventContent={(arg) => (
+                <span
+                  title={eventKind(arg.event.extendedProps.eventType).label}
+                >
+                  {arg.timeText ? `${arg.timeText} ` : ""}
+                  {arg.event.title}
+                </span>
+              )}
+            />
+          </div>
         </div>
       )}
       {query.data && (
