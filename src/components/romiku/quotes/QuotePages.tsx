@@ -2,7 +2,6 @@ import { ProductLanguageSelector } from "../commercial/ProductLanguageSelector";
 import { documentLanguage } from "../commercial/productLanguage";
 import { AtomicSaveRecovery } from "../commercial/AtomicSaveRecovery";
 import {
-  readDocumentSnapshot,
   saveDocumentAtomically,
   resolveDocumentSave,
   type DocumentSnapshot,
@@ -20,6 +19,11 @@ import { useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { useDataProvider, useGetList, useGetOne, type RaRecord } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  documentSnapshotQuery,
+  useDocumentPrefetch,
+  useParallelDocumentSnapshot,
+} from "../commercial/documentPrefetch";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WorkflowFields, type Field } from "../outbound/WorkflowFields";
@@ -108,6 +112,7 @@ function SourceLinks({
   );
 }
 export function QuoteList() {
+  const prefetch = useDocumentPrefetch("quote", "romiku_quotes");
   const [page, setPage] = useState(1);
   const [status, setStatus] = useState("");
   const [searchInput, setSearchInput] = useState("");
@@ -251,6 +256,8 @@ export function QuoteList() {
                   <Link
                     className="font-medium underline"
                     to={`/quotes/${record.id}`}
+                    onPointerEnter={() => prefetch(record.id)}
+                    onFocus={() => prefetch(record.id)}
                   >
                     {documentTitle(record)}
                   </Link>
@@ -325,6 +332,7 @@ export function QuoteList() {
 }
 export function QuoteDetail() {
   const { id = "" } = useParams();
+  useParallelDocumentSnapshot("quote", id);
   const { data, isPending, isSuccess, isFetching, error, refetch } = useGetOne(
     "romiku_quotes",
     {
@@ -407,9 +415,7 @@ function QuoteEditor({
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
   const snapshot = useQuery({
-    queryKey: ["document-snapshot", "quote", initialRecord.id],
-    queryFn: () =>
-      readDocumentSnapshot(provider, "quote", String(initialRecord.id)),
+    ...documentSnapshotQuery(provider, "quote", String(initialRecord.id)),
   });
   const record = (snapshot.data?.header ?? initialRecord) as RaRecord;
   const items = {

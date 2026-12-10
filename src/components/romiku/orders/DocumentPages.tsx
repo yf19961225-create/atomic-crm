@@ -2,7 +2,6 @@ import { ProductLanguageSelector } from "../commercial/ProductLanguageSelector";
 import { documentLanguage } from "../commercial/productLanguage";
 import { AtomicSaveRecovery } from "../commercial/AtomicSaveRecovery";
 import {
-  readDocumentSnapshot,
   saveDocumentAtomically,
   resolveDocumentSave,
   type DocumentSnapshot,
@@ -39,6 +38,11 @@ import {
 import { errorMessage } from "../outbound/RelatedRecords";
 import { CommercialLineItemsTable } from "../commercial/CommercialLineItemsTable";
 import { DepositBalanceSummary } from "../commercial/DepositBalanceSummary";
+import {
+  documentSnapshotQuery,
+  useDocumentPrefetch,
+  useParallelDocumentSnapshot,
+} from "../commercial/documentPrefetch";
 import { DocumentFinancialSummary } from "../commercial/DocumentFinancialSummary";
 import { DocumentHeaderSummary } from "../commercial/DocumentHeaderSummary";
 import { FormalCustomerSelector } from "../commercial/FormalCustomerSelector";
@@ -141,6 +145,7 @@ function OrderRemaining({ record }: { record: RaRecord }) {
 }
 export function DocumentList({ kind }: { kind: DocumentKind }) {
   const config = documentConfig[kind];
+  const prefetch = useDocumentPrefetch(kind, config.resource);
   const list = useListParams({ field: "created_at", order: "DESC" });
   const { page, status, sort, setPage } = list;
   const committedSearch = list.search;
@@ -321,6 +326,8 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                   <Link
                     className="underline"
                     to={`${config.path}/${record.id}`}
+                    onPointerEnter={() => prefetch(record.id)}
+                    onFocus={() => prefetch(record.id)}
                   >
                     {documentTitle(record)}
                   </Link>
@@ -558,6 +565,7 @@ export function DocumentCreate({ kind }: { kind: DocumentKind }) {
 export function DocumentDetail({ kind }: { kind: DocumentKind }) {
   const { id = "" } = useParams(),
     config = documentConfig[kind];
+  useParallelDocumentSnapshot(kind, id);
   const { data, isPending, isSuccess, isFetching, error, refetch } = useGetOne(
     config.resource,
     {
@@ -662,9 +670,7 @@ function DocumentEditor({
     [failed, setFailed] = useState(false);
   const [missingCodeRows, setMissingCodeRows] = useState<number[]>([]);
   const snapshot = useQuery({
-    queryKey: ["document-snapshot", kind, initialRecord.id],
-    queryFn: () =>
-      readDocumentSnapshot(provider, kind, String(initialRecord.id)),
+    ...documentSnapshotQuery(provider, kind, String(initialRecord.id)),
   });
   const record = (snapshot.data?.header ?? initialRecord) as RaRecord;
   const items = {
