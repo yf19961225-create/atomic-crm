@@ -27,10 +27,18 @@ import { errorMessage } from "../outbound/RelatedRecords";
 import {
   calculateQuoteUsdUnitPrice,
   quoteHeaderWrite,
+  quoteTotals,
   quoteStatuses,
 } from "./quoteWorkflow";
 import { QuoteExportDetails } from "./QuoteExportDetails";
 import { QuoteFxPricing } from "./QuoteFxPricing";
+import {
+  CopyQuoteVersionButton,
+  QuoteFlowChain,
+  QuoteMarginPanel,
+  QuoteSummaryBar,
+  useQuoteMargins,
+} from "./QuoteInsights";
 import { normalizeQuoteExportModel } from "./quoteExportModel";
 import { renderQuoteXlsx } from "./quoteXlsxRenderer";
 import { CommercialLineItemsTable } from "../commercial/CommercialLineItemsTable";
@@ -508,6 +516,10 @@ function QuoteEditor({
       setMessage(errorMessage(cause));
     }
   };
+  const margins = useQuoteMargins(
+    { ...record, ...session.values },
+    session.items,
+  );
   return (
     <section className="ds-order-editor ds-page space-y-4">
       <AtomicSaveRecovery kind="quote" documentId={String(record.id)} />
@@ -521,56 +533,59 @@ function QuoteEditor({
       >
         返回报价单
       </Link>
-      <div className="ds-page-heading flex items-center justify-between gap-3">
-        <div>
-          <h1 className="text-3xl font-semibold">
-            {documentTitle(record, "草稿报价单")}
-          </h1>
-          <p className="text-sm text-muted-foreground">
-            正式编号：{record.document_number || "—"}
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          {session.editing ? (
-            <div className="flex gap-2">
+      <QuoteSummaryBar
+        record={{ ...record, ...session.values }}
+        title={documentTitle(record, "草稿报价单")}
+        total={quoteTotals(session.items, session.values).total}
+        margin={margins.margin}
+        actions={
+          <>
+            {session.editing ? (
+              <div className="flex gap-2">
+                <Button
+                  type="button"
+                  disabled={busy || !!recoveredSave}
+                  onClick={() => void save()}
+                >
+                  保存
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={session.cancel}
+                >
+                  取消
+                </Button>
+              </div>
+            ) : (
               <Button
                 type="button"
-                disabled={busy || !!recoveredSave}
-                onClick={() => void save()}
+                onClick={session.start}
+                disabled={!quoteReadyForEdit}
+                aria-describedby={
+                  !quoteReadyForEdit ? "quote-edit-readiness" : undefined
+                }
               >
-                保存
+                编辑
               </Button>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                onClick={session.cancel}
-              >
-                取消
-              </Button>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              onClick={session.start}
-              disabled={!quoteReadyForEdit}
-              aria-describedby={
-                !quoteReadyForEdit ? "quote-edit-readiness" : undefined
-              }
-            >
-              编辑
-            </Button>
-          )}
-          <RecordDelete
-            kind="quote"
-            id={String(record.id)}
-            label={String(record.document_number)}
-            redirectTo="/quotes"
-            disabled={busy || session.editing}
-          />
-        </div>
-      </div>
-
+            )}
+            <RecordDelete
+              kind="quote"
+              id={String(record.id)}
+              label={String(record.document_number)}
+              redirectTo="/quotes"
+              disabled={busy || session.editing}
+            />
+            <CopyQuoteVersionButton
+              record={record}
+              items={items.data}
+              disabled={session.editing || !quoteReadyForEdit}
+            />
+          </>
+        }
+      />
+      <QuoteFlowChain record={record} />
       {!session.editing && !quoteReadyForEdit && (
         <p id="quote-edit-readiness" className="text-muted-foreground text-sm">
           报价单产品数据加载完成后可编辑
@@ -677,6 +692,12 @@ function QuoteEditor({
               onBlankRowsDirtyChange={session.setBlankRowsDirty}
             />
           )}
+          <div className="pt-4">
+            <QuoteMarginPanel
+              margins={margins}
+              currency={String(session.values.currency || "USD")}
+            />
+          </div>
         </TabsContent>
         <form
           onSubmit={(event) => {
