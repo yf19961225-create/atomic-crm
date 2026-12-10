@@ -325,7 +325,19 @@ export const SanityCatalogList = ({
                     onSelect={setImagePreview}
                   />
                 </td>
-                <td className="p-2">{product.sku || "—"}</td>
+                <td className="p-2">
+                  <span className="block">{product.sku || "—"}</span>
+                  {(product.name?.zh || product.name?.en) && (
+                    <span className="block truncate text-xs text-muted-foreground">
+                      {product.name?.zh || product.name?.en}
+                    </span>
+                  )}
+                  {item && !item.unavailable && !hasDimensions && (
+                    <span className="ds-tag" data-tone="danger">
+                      缺箱规
+                    </span>
+                  )}
+                </td>
                 <td className="p-2 text-right">
                   {display(item, item?.qtyPerCarton ?? product.cartonQty)}
                 </td>
