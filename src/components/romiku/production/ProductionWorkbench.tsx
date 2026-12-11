@@ -15,6 +15,8 @@ import {
   BARCODE_NOTE,
 } from "./ProductionBarcode";
 import { ProductionNavigationGuard } from "./ProductionNavigationGuard";
+import { ProductSnapshotImage } from "../products/ProductSnapshotImage";
+import { fillBlanksFromLibrary, lineHasBlanks } from "./fillFromLibrary";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router";
 import { useDataProvider, type RaRecord } from "ra-core";
@@ -148,6 +150,58 @@ export function ProductionWorkbench({
     setConfirmReload(false);
     setOverAssigned(null);
     setFailure("");
+  }
+  const [filling, setFilling] = useState(false),
+    [fillMessage, setFillMessage] = useState("");
+  async function fillBlanks() {
+    setFilling(true);
+    setFillMessage("");
+    try {
+      const result = await fillBlanksFromLibrary(lines);
+      setLines(result.lines);
+      setFillMessage(
+        `已补全 ${result.filled} 个产品。` +
+          (result.missing.length
+            ? `产品库里没找到：${result.missing.join("、")}。`
+            : ""),
+      );
+    } finally {
+      setFilling(false);
+    }
+  }
+  /**
+   * Cartons follow quantity ÷ per-carton (rounded up) when both are set, but
+   * only while cartons is empty or still equal to that automatic value, so a
+   * carton count typed by hand is kept.
+   */
+  function changePacking(
+    line: RaRecord,
+    patch: { quantity?: string; qty_per_carton?: string },
+  ) {
+    const packaging = line.packaging_snapshot || {};
+    const autoCartons = (quantity: unknown, perCarton: unknown) =>
+      Number(quantity) > 0 && Number(perCarton) > 0
+        ? Math.ceil(Number(quantity) / Number(perCarton))
+        : null;
+    const current = packaging.cartons ?? packaging.carton_qty;
+    const followsAuto =
+      current == null ||
+      String(current).trim() === "" ||
+      Number(current) === autoCartons(line.quantity, packaging.qty_per_carton);
+    const next = autoCartons(
+      patch.quantity ?? line.quantity,
+      patch.qty_per_carton ?? packaging.qty_per_carton,
+    );
+    change(line.id, {
+      ...(patch.quantity !== undefined ? { quantity: patch.quantity } : {}),
+      packaging_snapshot: {
+        ...packaging,
+        ...(patch.qty_per_carton !== undefined
+          ? { qty_per_carton: patch.qty_per_carton }
+          : {}),
+        ...(followsAuto && next !== null ? { cartons: String(next) } : {}),
+      },
+    });
   }
   function change(id: RaRecord["id"], patch: Partial<RaRecord>) {
     setLines((rows) => rows.map((i) => (i.id === id ? { ...i, ...patch } : i)));
@@ -481,7 +535,25 @@ export function ProductionWorkbench({
               }
             />
           )}
-          <p className="text-sm text-amber-800">{ITEM_XLSX_WARNING}。</p>
+          {editing && lines.some(lineHasBlanks) && (
+            <div className="flex flex-wrap items-center gap-3">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={filling}
+                onClick={() => void fillBlanks()}
+              >
+                {filling
+                  ? "正在从产品库补全…"
+                  : "从产品库补全空白的名称、规格、图片"}
+              </Button>
+              {fillMessage && (
+                <span role="status" className="text-sm">
+                  {fillMessage}
+                </span>
+              )}
+            </div>
+          )}
           <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto rounded border">
             <table className="romiku-items-table w-full min-w-[1056px] table-fixed text-left text-sm">
               <colgroup>
@@ -577,15 +649,11 @@ export function ProductionWorkbench({
                         )}
                       </td>
                       <td className="p-3">
-                        {line.product_snapshot?.image_url ? (
-                          <img
-                            className="size-10 object-contain"
-                            alt={line.sku}
-                            src={line.product_snapshot.image_url}
-                          />
-                        ) : (
-                          "—"
-                        )}
+                        <ProductSnapshotImage
+                          sku={line.sku}
+                          imageUrl={line.product_snapshot?.image_url}
+                          sizeClassName="size-12"
+                        />
                         {editing && (
                           <details>
                             <summary>图片 URL</summary>
@@ -653,13 +721,7 @@ export function ProductionWorkbench({
                           "qty_per_carton",
                           "装箱数",
                           packaging.qty_per_carton,
-                          (v) =>
-                            change(line.id, {
-                              packaging_snapshot: {
-                                ...packaging,
-                                qty_per_carton: v,
-                              },
-                            }),
+                          (v) => changePacking(line, { qty_per_carton: v }),
                           true,
                         )}
                       </td>
@@ -668,7 +730,7 @@ export function ProductionWorkbench({
                           "quantity",
                           "总数量",
                           line.quantity,
-                          (v) => change(line.id, { quantity: v }),
+                          (v) => changePacking(line, { quantity: v }),
                           true,
                         )}
                         {editing &&
@@ -724,6 +786,9 @@ export function ProductionWorkbench({
             .map((line) => (
               <section key={line.id} className="rounded border p-4 space-y-3">
                 <h3>{line.sku} · 特殊要求</h3>
+                <p className="text-xs text-muted-foreground">
+                  {ITEM_XLSX_WARNING}。
+                </p>
                 {editing ? (
                   <ItemOverrideFields
                     value={line.marking_override}
