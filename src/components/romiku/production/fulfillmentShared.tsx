@@ -1,4 +1,5 @@
-import { useDataProvider } from "ra-core";
+import { useDataProvider, type RaRecord } from "ra-core";
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { readRelated } from "../outbound/workflow";
 
@@ -33,25 +34,53 @@ export function OrderSelect({
     queryKey: ["fulfillment-orders"],
     queryFn: () => readRelated(provider, "romiku_orders", {}),
   });
+  const [search, setSearch] = useState("");
+  const label = (o: RaRecord) =>
+    `${o.document_number || "未编号订单"} · ${o.counterparty_snapshot?.name ?? ""}`;
+  const words = search.trim().toLowerCase();
+  const shown = (query.data ?? []).filter(
+    (o) => !words || o.id === value || label(o).toLowerCase().includes(words),
+  );
   return (
-    <label className="block">
-      订单{" "}
-      <select
+    <div className="flex flex-wrap items-center gap-2">
+      <input
         className="rounded border p-2"
-        aria-label="订单"
-        required
-        value={value}
+        aria-label="搜索订单"
+        placeholder="输入单号或客户名搜索"
+        value={search}
         disabled={query.isPending || !!query.error}
-        onChange={(e) => onChange(e.target.value)}
-      >
-        <option value="">请选择订单</option>
-        {query.data?.map((o) => (
-          <option key={o.id} value={o.id}>
-            {o.document_number || "未编号订单"} ·{" "}
-            {o.counterparty_snapshot?.name}
+        onChange={(e) => {
+          const next = e.target.value;
+          setSearch(next);
+          // One match left: pick it, so typing the order number is enough.
+          const text = next.trim().toLowerCase();
+          const matches = (query.data ?? []).filter((o) =>
+            label(o).toLowerCase().includes(text),
+          );
+          if (text && matches.length === 1 && matches[0].id !== value)
+            onChange(String(matches[0].id));
+        }}
+      />
+      <label className="block">
+        订单{" "}
+        <select
+          className="rounded border p-2"
+          aria-label="订单"
+          required
+          value={value}
+          disabled={query.isPending || !!query.error}
+          onChange={(e) => onChange(e.target.value)}
+        >
+          <option value="">
+            {words ? `找到 ${shown.length} 个订单，请选择` : "请选择订单"}
           </option>
-        ))}
-      </select>
+          {shown.map((o) => (
+            <option key={o.id} value={o.id}>
+              {label(o)}
+            </option>
+          ))}
+        </select>
+      </label>
       {query.error && (
         <span role="alert">
           无法加载订单。{" "}
@@ -60,6 +89,6 @@ export function OrderSelect({
           </button>
         </span>
       )}
-    </label>
+    </div>
   );
 }
