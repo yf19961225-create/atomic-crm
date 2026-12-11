@@ -13,6 +13,7 @@ import {
 import { markingKeys } from "../marking/markingProfile";
 import { markingLabels } from "../marking/markingAssets";
 import type { ProductionExportModel } from "./productionExportModel";
+import { libraryImageUrl } from "./fillFromLibrary";
 
 const wrappedLines = (text: string, width: number) =>
   text
@@ -140,7 +141,21 @@ export async function renderProductionXlsx(
   );
   const photos = await Promise.all(
     model.items.map(async (item, index) => {
-      if (!item.imageUrl) return undefined;
+      if (!item.imageUrl) {
+        // Same recovery the screen uses: website image, then the library's
+        // exact-SKU image. Read only; nothing is saved back.
+        const website = await prepareSnapshotProductImage(
+          "",
+          item.sku,
+          4 + index,
+        );
+        if (website) return { ...website, column: 3 };
+        const url = await libraryImageUrl(item.sku);
+        const library = url
+          ? await prepareProductImage(url, 4 + index)
+          : undefined;
+        return library && { ...library, column: 3 };
+      }
       const image = await prepareSnapshotProductImage(
         item.imageUrl,
         item.sku,

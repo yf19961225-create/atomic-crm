@@ -71,3 +71,13 @@ export async function fillBlanksFromLibrary(
   });
   return { lines: next, filled, missing: skus.filter((s) => !found.get(s)) };
 }
+
+/** Read-only: the image of the one library product whose SKU matches exactly. */
+export async function libraryImageUrl(sku: string) {
+  if (!sku) return undefined;
+  const page = await createSanityCatalogSource()
+    .getPage({ search: sku, includeUnpublished: true })
+    .catch(() => undefined);
+  const product = page && exactSkuMatch(page.products, sku);
+  return product ? sanityProductImageUrls(product.images)[0] : undefined;
+}
