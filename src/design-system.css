@@ -912,3 +912,19 @@ body:has(.romiku-ds) .ds-detail-drawer th {
     justify-content: flex-end;
   }
 }
+
+/* Saved document lines read as text until the user clicks Edit. */
+.romiku-ds
+  .commercial-lines-readonly
+  .romiku-items-scroll
+  .romiku-items-table
+  :is(input, textarea, select):disabled {
+  border-color: transparent;
+  background: transparent;
+  box-shadow: none;
+  resize: none;
+  opacity: 1;
+  color: inherit;
+  cursor: default;
+  -webkit-text-fill-color: currentColor;
+}

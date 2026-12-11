@@ -15,8 +15,8 @@ import { usePageSelection } from "../shared/usePageSelection";
 import { RecordDelete } from "../shared/RecordDelete";
 import { useModuleSearch, useRetainedRows } from "../search/useBusinessSearch";
 import { SearchInput } from "../search/SearchInput";
-import { useRef, useState } from "react";
-import { Link, useParams } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { Link, useParams, useSearchParams } from "react-router";
 import { useDataProvider, useGetList, useGetOne, type RaRecord } from "ra-core";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -433,6 +433,16 @@ function QuoteEditor({
     normalizeQuoteSpecification: true,
   });
   const confirmDiscard = useUnsavedDocumentGuard(session.dirty);
+  // A quote that was just created opens straight into editing.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const openForEdit = searchParams.get("edit") === "1";
+  const { start: startEditing } = session;
+  useEffect(() => {
+    if (!openForEdit || !quoteReadyForEdit) return;
+    startEditing();
+    setSearchParams({}, { replace: true });
+  }, [openForEdit, quoteReadyForEdit, startEditing, setSearchParams]);
+  const [focusNewLine] = useState(openForEdit);
   const repriceQuoteItems = (rate: number) =>
     session.items.map((item) => {
       if (
@@ -696,6 +706,7 @@ function QuoteEditor({
               editable={session.editing}
               onItemsChange={session.setItems}
               onBlankRowsDirtyChange={session.setBlankRowsDirty}
+              focusBlankOnEdit={focusNewLine}
             />
           )}
           <div className="pt-4">

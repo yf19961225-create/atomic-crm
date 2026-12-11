@@ -374,12 +374,74 @@ it("creates a direct Quote and supports adding its own items", async () => {
     .getByLabelText("采购方名称", { exact: true })
     .fill("Direct buyer");
   await screen.getByRole("button", { name: "创建报价单", exact: true }).click();
-  await screen.getByRole("button", { name: "编辑", exact: true }).click();
-  await screen.getByRole("tab", { name: "产品项", exact: true }).click();
+  // A new quote opens in editing with the cursor in the new-product SKU box.
+  await expect
+    .element(screen.getByRole("button", { name: "保存", exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByLabelText("搜索 SKU 或产品").first())
+    .toHaveFocus();
   await screen.getByRole("button", { name: "新增产品行" }).click();
   expect(
     (await provider.getList("romiku_formal_customers", list)).data,
   ).toEqual([]);
+});
+
+it("adds one row per pasted SKU, links library matches and flags a repeated SKU", async () => {
+  // Arrange
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (input: string) =>
+      input.startsWith("/api/product-catalog")
+        ? new Response(
+            JSON.stringify({
+              result: [
+                {
+                  _id: "lib-1",
+                  sku: "LIB-1",
+                  isPublished: true,
+                  name: { zh: "库产品" },
+                },
+              ],
+            }),
+          )
+        : new Response(JSON.stringify({ images: {}, powerSupplies: {} })),
+    ),
+  );
+  const { screen, provider } = await setup("/quotes/q", { items: [] });
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+  await screen.getByRole("tab", { name: "产品项", exact: true }).click();
+  const skuBox = screen.getByLabelText("搜索 SKU 或产品").first();
+  const clipboard = new DataTransfer();
+  clipboard.setData("text/plain", "LIB-1\tignored\r\nNEW-2\r\n\r\nLIB-1\r\n");
+
+  // Act
+  skuBox
+    .element()
+    .dispatchEvent(
+      new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true }),
+    );
+
+  // Assert
+  await expect
+    .element(
+      screen.getByText(
+        "已添加 3 行。其中 1 个货号在产品库没找到，只填了货号。",
+      ),
+    )
+    .toBeVisible();
+  await expect.element(screen.getByText("与第 1 行货号相同")).toBeVisible();
+  await expect
+    .element(screen.getByLabelText("产品名称 LIB-1").first())
+    .toHaveValue("库产品");
+  await screen.getByRole("button", { name: "保存", exact: true }).click();
+  await expect
+    .poll(async () =>
+      (await provider.getList("romiku_quote_items", list)).data
+        .sort((a, b) => a.position - b.position)
+        .map((item) => item.sku),
+    )
+    .toEqual(["LIB-1", "NEW-2", "LIB-1"]);
 });
 
 it("keeps a newly added Quote price blank after save while preserving an explicit zero", async () => {

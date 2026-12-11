@@ -16,7 +16,7 @@ describe("Product Library item snapshots", () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
-  it("keeps one SKU input in the cell and portals only a compact aligned results list", async () => {
+  it("keeps one SKU input in the cell and portals a results list at least 480px wide", async () => {
     vi.stubGlobal(
       "fetch",
       vi.fn((input: string) =>
@@ -69,7 +69,10 @@ describe("Product Library item snapshots", () => {
       .poll(() =>
         Math.abs(
           panel!.getBoundingClientRect().width -
-            cellInput.element().getBoundingClientRect().width,
+            Math.min(
+              Math.max(cellInput.element().getBoundingClientRect().width, 480),
+              window.innerWidth - 24,
+            ),
         ),
       )
       .toBeLessThan(1);
@@ -115,18 +118,21 @@ describe("Product Library item snapshots", () => {
     const panel = document.querySelector<HTMLElement>(
       '[aria-label="产品搜索结果"]',
     )!;
-    (input as HTMLInputElement).style.width = "360px";
+    (input as HTMLInputElement).style.width = "600px";
     await expect
       .poll(() =>
         Math.abs(
           panel.getBoundingClientRect().width -
-            input.getBoundingClientRect().width,
+            Math.min(
+              input.getBoundingClientRect().width,
+              window.innerWidth - 24,
+            ),
         ),
       )
       .toBeLessThan(1);
   });
 
-  it("scrolls compact 40px rows with 30px same-SKU thumbnails inside 320px", async () => {
+  it("scrolls 56px two-line rows with 44px same-SKU thumbnails inside 320px", async () => {
     const thumbnail = new URL("/appIcon/152.png", location.href).href;
     vi.stubGlobal(
       "fetch",
@@ -175,9 +181,9 @@ describe("Product Library item snapshots", () => {
     const list = panel.querySelector("ul")!;
     const first = list.querySelector("button")!;
     const image = first.querySelector("img")!;
-    expect(first.getBoundingClientRect().height).toBeCloseTo(40, 0);
-    expect(image.getBoundingClientRect().width).toBeCloseTo(30, 0);
-    expect(image.getBoundingClientRect().height).toBeCloseTo(30, 0);
+    expect(first.getBoundingClientRect().height).toBeCloseTo(56, 0);
+    expect(image.getBoundingClientRect().width).toBeCloseTo(44, 0);
+    expect(image.getBoundingClientRect().height).toBeCloseTo(44, 0);
     expect(list.clientHeight).toBeLessThanOrEqual(320);
     expect(list.scrollHeight).toBeGreaterThan(list.clientHeight);
   });
@@ -350,7 +356,7 @@ describe("Product Library item snapshots", () => {
     expect(onManualSku).not.toHaveBeenCalled();
   });
 
-  it("anchors the results to input width and flips above near viewport bottom", () => {
+  it("anchors the results to the input, at least 480px wide, and flips above near viewport bottom", () => {
     expect(
       commercialSearchPanelPosition(1654, 900, {
         left: 332,
@@ -358,7 +364,7 @@ describe("Product Library item snapshots", () => {
         bottom: 340,
         width: 220,
       }),
-    ).toMatchObject({ left: 332, width: 220, top: 344 });
+    ).toMatchObject({ left: 332, width: 480, top: 344 });
     expect(
       commercialSearchPanelPosition(1024, 900, {
         left: 900,
@@ -366,7 +372,7 @@ describe("Product Library item snapshots", () => {
         bottom: 340,
         width: 220,
       }),
-    ).toMatchObject({ left: 792, width: 220 });
+    ).toMatchObject({ left: 532, width: 480 });
     expect(
       commercialSearchPanelPosition(390, 844, {
         left: 300,
@@ -375,8 +381,8 @@ describe("Product Library item snapshots", () => {
         width: 220,
       }),
     ).toMatchObject({
-      left: 158,
-      width: 220,
+      left: 12,
+      width: 366,
       maxHeight: 320,
       top: 696,
       transform: "translateY(-100%)",

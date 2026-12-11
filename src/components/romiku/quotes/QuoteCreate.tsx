@@ -83,7 +83,7 @@ export function QuoteCreate() {
       );
       setBaseline(signature);
       finishDocumentCreation("quote", documentId.current);
-      navigate(`/quotes/${result.data.id}`);
+      navigate(`/quotes/${result.data.id}?edit=1`);
     } catch (cause) {
       setFailure(errorMessage(cause));
     } finally {

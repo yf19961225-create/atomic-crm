@@ -19,6 +19,7 @@ import { useDataProvider } from "ra-core";
 import { Button } from "@/components/ui/button";
 import {
   ProductLibraryLookup,
+  snapshotsForSkus,
   type DocumentLanguage,
 } from "./ProductLibraryLookup";
 import { ProductSnapshotImage } from "../products/ProductSnapshotImage";
@@ -46,6 +47,24 @@ import {
   reorderVisibleCommercialItems,
 } from "./commercialLineDisplay";
 
+const MAX_PASTED_SKUS = 100;
+
+/** Line id -> 1-based row number of the first line with the same SKU. */
+export function duplicateSkuRows(lines: CommercialItem[]) {
+  const first = new Map<string, number>();
+  const duplicates = new Map<string, number>();
+  lines.forEach((line, index) => {
+    const key = String(line.sku ?? "")
+      .trim()
+      .toUpperCase();
+    if (!key || key === "MANUAL") return;
+    const seen = first.get(key);
+    if (seen === undefined) first.set(key, index + 1);
+    else duplicates.set(String(line.id), seen);
+  });
+  return duplicates;
+}
+
 export function CommercialLineItemsTable({
   kind,
   documentId,
@@ -61,6 +80,7 @@ export function CommercialLineItemsTable({
   websiteSourceQuote = false,
   orderCustomerCodeVisible = false,
   onOrderCustomerCodeVisibleChange,
+  focusBlankOnEdit = false,
 }: {
   kind: CommercialDocumentKind;
   documentId: string;
@@ -77,6 +97,8 @@ export function CommercialLineItemsTable({
   websiteSourceQuote?: boolean;
   orderCustomerCodeVisible?: boolean;
   onOrderCustomerCodeVisibleChange?: (visible: boolean) => void;
+  /** Put the cursor in the new-product SKU box as soon as editing starts. */
+  focusBlankOnEdit?: boolean;
 }) {
   const compactQuote = kind === "quote";
   const quoteFxActive = compactQuote && quoteFxEnabled;
@@ -141,6 +163,11 @@ export function CommercialLineItemsTable({
     pendingFocus.current = target;
     setFocusTarget(target);
   };
+  useEffect(() => {
+    if (editable && focusBlankOnEdit) requestFocus("blank");
+  }, [editable, focusBlankOnEdit]);
+  const [pasteStatus, setPasteStatus] = useState("");
+  const duplicateOf = duplicateSkuRows(orderedItems);
   const isEntryKey = (event: KeyboardEvent<HTMLElement>) => {
     if (event.nativeEvent.isComposing || event.keyCode === 229) return false;
     if (event.repeat || pendingFocus.current) {
@@ -248,6 +275,52 @@ export function CommercialLineItemsTable({
     setBlankId((current) => current + 1);
     if (focus) requestFocus(focus === "name" ? `name:${id}` : "blank");
   };
+  const addPastedSkus = async (skus: string[]) => {
+    const wanted = skus.slice(0, MAX_PASTED_SKUS);
+    setPasteStatus(`正在添加 ${wanted.length} 个货号…`);
+    const snapshots = await snapshotsForSkus(wanted, {
+      includeSpecification: !orderTemplate,
+      documentLanguage,
+      capturePacking: true,
+    });
+    const first = nextPosition();
+    const lines = snapshots.map((snapshot, index) => ({
+      quantity: 1,
+      unit_price: 0,
+      unit_price_entered: false,
+      product_snapshot: {},
+      packing_snapshot: {},
+      ...snapshot,
+      position: first + index,
+    }));
+    try {
+      if (onItemsChange) {
+        onItemsChange([
+          ...items,
+          ...lines.map((line) => ({ ...line, id: newDraftCommercialItemId() })),
+        ]);
+      } else {
+        for (const line of lines)
+          await provider.create(adapter.resource, {
+            data: { ...line, [adapter.parentKey]: documentId },
+          });
+        await onChanged();
+      }
+    } catch {
+      setPasteStatus("粘贴的货号没有全部加进去，请刷新后检查。");
+      return;
+    }
+    onBlankRowsDirtyChange?.(false);
+    setBlankId((current) => current + 1);
+    const missing = snapshots.filter((s) => !s.product_snapshot).length;
+    setPasteStatus(
+      `已添加 ${lines.length} 行。` +
+        (missing ? `其中 ${missing} 个货号在产品库没找到，只填了货号。` : "") +
+        (skus.length > wanted.length
+          ? `一次最多 ${MAX_PASTED_SKUS} 个，其余 ${skus.length - wanted.length} 个没有加入。`
+          : ""),
+    );
+  };
   const advanceRow = (index: number) => {
     const next = orderedItems[index + 1];
     requestFocus(next ? `item:${next.id}` : "blank");
@@ -333,7 +406,14 @@ export function CommercialLineItemsTable({
     );
   const minWidth = columns.reduce((sum, [, width]) => sum + width, 0);
   return (
-    <section className="commercial-lines min-w-0 space-y-3">
+    <section
+      className={
+        editable
+          ? "commercial-lines min-w-0 space-y-3"
+          : // Read-only fields look like plain text, not boxes waiting for input.
+            "commercial-lines commercial-lines-readonly min-w-0 space-y-3"
+      }
+    >
       {!compactQuote && (
         <label className="flex items-center gap-2">
           <input
@@ -414,6 +494,7 @@ export function CommercialLineItemsTable({
                               }
                               manualEntry={manualEntry}
                               onManualEntryChange={setManualEntry}
+                              onPasteSkus={(skus) => void addPastedSkus(skus)}
                               onManualSku={(sku, advance) =>
                                 void createDraft(
                                   { sku },
@@ -552,7 +633,7 @@ export function CommercialLineItemsTable({
                       >
                         {(drag) => (
                           <tr
-                            className="border-t"
+                            className="group/line border-t"
                             ref={drag.innerRef}
                             onKeyDown={(event) => {
                               const field = event.target;
@@ -622,6 +703,15 @@ export function CommercialLineItemsTable({
                                 />
                               ) : (
                                 <span>{item.sku}</span>
+                              )}
+                              {duplicateOf.has(String(item.id)) && (
+                                <p
+                                  role="note"
+                                  className="text-xs text-amber-700"
+                                >
+                                  与第 {duplicateOf.get(String(item.id))}{" "}
+                                  行货号相同
+                                </p>
                               )}
                             </td>
                             {showCustomerCode &&
@@ -1195,13 +1285,21 @@ export function CommercialLineItemsTable({
           </Droppable>
         </DragDropContext>
       </div>
-      <Button
-        type="button"
-        disabled={!editable}
-        onClick={() => requestFocus("blank")}
-      >
-        新增产品行
-      </Button>
+      {editable && (
+        <Button type="button" onClick={() => requestFocus("blank")}>
+          新增产品行
+        </Button>
+      )}
+      {editable && (
+        <p className="text-muted-foreground text-xs">
+          可以从 Excel 复制一列货号，粘贴到最后一行的货号框里，一次加多行。
+        </p>
+      )}
+      {pasteStatus && (
+        <p role="status" className="text-sm">
+          {pasteStatus}
+        </p>
+      )}
       <CommercialItemDrawer
         quote={compactQuote}
         item={drawer}

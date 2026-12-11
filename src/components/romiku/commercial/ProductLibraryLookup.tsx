@@ -23,13 +23,22 @@ import {
 } from "./productLanguage";
 export type { DocumentLanguage } from "./productLanguage";
 
+const SEARCH_PANEL_MIN_WIDTH = 480;
+
 export function commercialSearchPanelPosition(
   viewportWidth: number,
   viewportHeight: number,
   anchor: Pick<DOMRect, "left" | "top" | "bottom" | "width">,
 ) {
   const margin = 12;
-  const width = Math.max(0, Math.min(anchor.width, viewportWidth - margin * 2));
+  // At least wide enough to read the name and specification of each result.
+  const width = Math.max(
+    0,
+    Math.min(
+      Math.max(anchor.width, SEARCH_PANEL_MIN_WIDTH),
+      viewportWidth - margin * 2,
+    ),
+  );
   const left = Math.max(
     margin,
     Math.min(anchor.left, viewportWidth - width - margin),
@@ -206,6 +215,60 @@ function boundedWebsiteDetails(
  * The one product whose SKU is exactly the typed text (ignoring letter case),
  * or undefined when there is none or more than one.
  */
+/** One SKU per non-empty line; from a spreadsheet, the first cell of each row. */
+export function pastedSkus(text: string) {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.split("\t")[0].trim())
+    .filter(Boolean);
+}
+
+/**
+ * Item snapshots for a pasted list of SKUs, read only from the library. A SKU
+ * with no exact, unique library match keeps only the SKU.
+ */
+export async function snapshotsForSkus(
+  skus: string[],
+  options: {
+    includeSpecification?: boolean;
+    documentLanguage?: DocumentLanguage;
+    capturePacking?: boolean;
+  } = {},
+): Promise<Array<Record<string, unknown> & { sku: string }>> {
+  const source = createSanityCatalogSource();
+  const found = await Promise.all(
+    skus.map(async (sku) => {
+      const page = await source
+        .getPage({ search: sku, includeUnpublished: true })
+        .catch(() => undefined);
+      return page ? exactSkuMatch(page.products, sku) : undefined;
+    }),
+  );
+  const products = found.filter((product): product is SanityCatalogProduct =>
+    Boolean(product),
+  );
+  const overlay =
+    options.capturePacking && products.length
+      ? await loadProductProcurementOverlay(
+          products,
+          createSupabaseProcurementOverlayClient(),
+        ).catch(() => undefined)
+      : undefined;
+  return skus.map((sku, index) => {
+    const product = found[index];
+    if (!product) return { sku };
+    return createItemSnapshot(
+      product,
+      catalogThumbnailImageCandidates(product)[0],
+      {
+        documentLanguage: options.documentLanguage,
+        includeSpecification: options.includeSpecification,
+        procurementPacking: overlay?.get(product.id),
+      },
+    );
+  });
+}
+
 export function exactSkuMatch(products: SanityCatalogProduct[], text: string) {
   const wanted = text.trim().toUpperCase();
   if (!wanted) return undefined;
@@ -230,6 +293,7 @@ export function ProductLibraryLookup({
   capturePacking = false,
   includeUnit = false,
   wideCommercial = false,
+  onPasteSkus,
 }: {
   sku?: string;
   onSelected: (snapshot: ReturnType<typeof createItemSnapshot>) => void;
@@ -249,6 +313,8 @@ export function ProductLibraryLookup({
   includeUnit?: boolean;
   /** Portal only the results outside the commercial table's scroll container. */
   wideCommercial?: boolean;
+  /** Receives a pasted column of two or more SKUs instead of one search. */
+  onPasteSkus?: (skus: string[]) => void;
 }) {
   const [search, setSearch] = useState(sku);
   const [query, setQuery] = useState<{ text: string; version: number } | null>(
@@ -536,8 +602,8 @@ export function ProductLibraryLookup({
                   optionRefs.current[index] = element;
                 }}
                 aria-selected={activeIndex === index}
-                className={`flex h-10 w-full items-center gap-2 px-2 py-1 text-left hover:bg-muted ${activeIndex === index ? "bg-muted" : ""}`}
-                style={{ height: 40, boxSizing: "border-box" }}
+                className={`flex h-14 w-full items-center gap-2 px-2 py-1 text-left hover:bg-muted ${activeIndex === index ? "bg-muted" : ""}`}
+                style={{ height: 56, boxSizing: "border-box" }}
                 onMouseEnter={() => setActiveIndex(index)}
                 onMouseDown={(event) => {
                   // Keep focus in the lookup until click selects the catalog
@@ -555,18 +621,25 @@ export function ProductLibraryLookup({
                   websiteUrl={images.get(product.id)}
                   alt=""
                   sizeClassName="shrink-0"
-                  sizePx={30}
+                  sizePx={44}
                   onLoaded={(url) => {
                     if (generation.current === query?.version)
                       loadedImages.current.set(product.id, url);
                   }}
                 />
-                <span className="min-w-0 flex-1 truncate whitespace-nowrap">
-                  <strong>{product.sku}</strong> ·{" "}
-                  {product.name?.zh ?? product.name?.en ?? "未命名产品"}
-                  {product.isPublished === false && (
-                    <span className="ml-2 text-xs text-muted-foreground">
-                      未上架
+                <span className="min-w-0 flex-1">
+                  <span className="block truncate whitespace-nowrap">
+                    <strong>{product.sku}</strong> ·{" "}
+                    {product.name?.zh ?? product.name?.en ?? "未命名产品"}
+                    {product.isPublished === false && (
+                      <span className="ml-2 text-xs text-muted-foreground">
+                        未上架
+                      </span>
+                    )}
+                  </span>
+                  {productText(product, "zh").specification && (
+                    <span className="block truncate whitespace-nowrap text-xs text-muted-foreground">
+                      {productText(product, "zh").specification}
                     </span>
                   )}
                 </span>
@@ -606,6 +679,15 @@ export function ProductLibraryLookup({
           searchProducts(event.currentTarget.value);
         }}
         onKeyDown={handleInputKeyDown}
+        onPaste={(event) => {
+          if (!onPasteSkus) return;
+          const skus = pastedSkus(event.clipboardData.getData("text"));
+          if (skus.length < 2) return;
+          event.preventDefault();
+          invalidateSearch();
+          setSearchPanelOpen(false);
+          onPasteSkus(skus);
+        }}
         onBlur={() => {
           // Leaving the box on an exact library SKU links that product,
           // instead of keeping only the typed text.
@@ -620,7 +702,15 @@ export function ProductLibraryLookup({
         }}
         placeholder={manualEntry ? "输入货号，按 Enter" : "SKU / 产品名称"}
       />
-      <div className="flex flex-wrap gap-x-2 text-sm">
+      <div
+        className={
+          // A saved row's search/clear links stay out of the way until the
+          // row is hovered or the SKU box is in use.
+          sku
+            ? "flex flex-wrap gap-x-2 text-sm opacity-0 transition-opacity group-hover/line:opacity-100 group-focus-within/line:opacity-100"
+            : "flex flex-wrap gap-x-2 text-sm"
+        }
+      >
         {!manualEntry && searchButton}
         {onManualEntryChange && (
           <button
