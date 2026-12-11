@@ -581,8 +581,12 @@ it("saves and clears existing factory dates only through the versioned control",
   await screen.getByRole("button", { name: "保存日期", exact: true }).click();
   await expect.poll(() => due).toBe("2026-10-25T15:59:59.999Z");
   await screen.getByText("更多设置", { exact: true }).click();
-  await screen.getByRole("button", { name: "清除已保存日期", exact: true }).click();
-  await screen.getByRole("button", { name: "确认清除日期", exact: true }).click();
+  await screen
+    .getByRole("button", { name: "清除已保存日期", exact: true })
+    .click();
+  await screen
+    .getByRole("button", { name: "确认清除日期", exact: true })
+    .click();
   await expect.poll(() => due).toBeNull();
   expect(
     rpc.mock.calls.filter(
@@ -881,4 +885,106 @@ it("retains creation draft registration if allocations refetch after entering th
     .element(screen.getByLabelText("产品规格 SUN5", { exact: true }))
     .toHaveValue("Original");
   expect(hasAppDraft()).toBe(true);
+});
+
+it("selects a product by typing its quantity and can select all open products at once", async () => {
+  // Arrange
+  const { screen } = await setup(true);
+  await expect
+    .element(screen.getByLabelText("选择 G03", { exact: true }))
+    .not.toBeChecked();
+
+  // Act
+  await screen.getByLabelText("生产数量 G03", { exact: true }).fill("12");
+
+  // Assert
+  await expect
+    .element(screen.getByLabelText("选择 G03", { exact: true }))
+    .toBeChecked();
+  await screen.getByLabelText("生产数量 G03", { exact: true }).fill("");
+  await expect
+    .element(screen.getByLabelText("选择 G03", { exact: true }))
+    .not.toBeChecked();
+  await screen.getByLabelText(/全选还没安排完的产品/).click();
+  await expect
+    .element(screen.getByLabelText("生产数量 SUN5", { exact: true }))
+    .toHaveValue(40);
+  await expect
+    .element(screen.getByLabelText("生产数量 G03", { exact: true }))
+    .toHaveValue(40);
+  await expect.element(screen.getByText("已选 2 个产品")).toBeVisible();
+});
+
+it("works out the carton count from quantity and per-carton until cartons are typed by hand", async () => {
+  // Arrange
+  const { screen } = await setup();
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+
+  // Act
+  await screen.getByLabelText("装箱数 SUN5", { exact: true }).fill("4");
+
+  // Assert
+  await expect
+    .element(screen.getByLabelText("箱数 SUN5", { exact: true }))
+    .toHaveValue(3);
+  await screen.getByLabelText("箱数 SUN5", { exact: true }).fill("5");
+  await screen.getByLabelText("装箱数 SUN5", { exact: true }).fill("2");
+  await expect
+    .element(screen.getByLabelText("箱数 SUN5", { exact: true }))
+    .toHaveValue(5);
+});
+
+it("fills blank product names and specifications from the library without touching filled ones", async () => {
+  // Arrange
+  vi.stubGlobal(
+    "fetch",
+    vi.fn((url: string) =>
+      Promise.resolve(
+        new Response(
+          JSON.stringify(
+            url.startsWith("/api/product-catalog")
+              ? {
+                  result: url.includes("G03")
+                    ? [
+                        {
+                          _id: "g03",
+                          sku: "G03",
+                          isPublished: false,
+                          name: { zh: "甲油胶" },
+                          parameters: [
+                            {
+                              label: { zh: "参数" },
+                              value: { zh: "15ml" },
+                            },
+                          ],
+                        },
+                      ]
+                    : [],
+                }
+              : { images: {} },
+          ),
+        ),
+      ),
+    ),
+  );
+  const { screen } = await setup();
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+
+  // Act
+  await screen
+    .getByRole("button", { name: "从产品库补全空白的名称、规格、图片" })
+    .click();
+
+  // Assert
+  await expect
+    .element(screen.getByLabelText("产品规格 G03", { exact: true }))
+    .toHaveValue("15ml");
+  await expect
+    .element(screen.getByLabelText("产品名称 G03", { exact: true }))
+    .toHaveValue("Gel");
+  await expect
+    .element(screen.getByLabelText("产品规格 SUN5", { exact: true }))
+    .toHaveValue("Original");
+  await expect.element(screen.getByRole("status")).toHaveTextContent("SUN5");
+  vi.unstubAllGlobals();
 });

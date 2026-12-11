@@ -12,8 +12,10 @@ import { copyOrderProductionInstructions } from "../marking/productionInstructio
 import { OrderSelect } from "./fulfillmentShared";
 import { ProductionWorkbench } from "./ProductionWorkbench";
 import { savedBuyerName } from "./productionWorkspace";
+import { ProductSnapshotImage } from "../products/ProductSnapshotImage";
 const itemColumns = [
   { label: "选择", width: 60 },
+  { label: "图片", width: 64 },
   { label: "SKU / 产品" },
   { label: "箱数", width: 76, numeric: true },
   { label: "订单数量", width: 96, numeric: true },
@@ -65,6 +67,26 @@ export function ProductionCreate() {
         : Object.fromEntries(entries);
     });
   }, [items.data]);
+  // Products still to schedule come first; fully scheduled ones sink below.
+  const rows = [...(items.data ?? [])].sort(
+    (a, b) =>
+      Number(a.unallocated_quantity <= 0) - Number(b.unallocated_quantity <= 0),
+  );
+  const open = rows.filter((i) => i.unallocated_quantity > 0);
+  const allSelected =
+    open.length > 0 && open.every((i) => selection[String(i.id)] !== undefined);
+  const selectAll = (checked: boolean) =>
+    setSelection(
+      checked
+        ? Object.fromEntries(
+            open.map((i) => [
+              String(i.id),
+              selection[String(i.id)] ??
+                String(Math.max(0, i.unallocated_quantity)),
+            ]),
+          )
+        : {},
+    );
   function next() {
     try {
       if (!order.data || !items.data) throw new Error("请先载入订单与产品。");
@@ -160,6 +182,16 @@ export function ProductionCreate() {
           </Button>
         </p>
       )}
+      {open.length > 0 && (
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={allSelected}
+            onChange={(e) => selectAll(e.target.checked)}
+          />
+          全选还没安排完的产品（{open.length} 个，数量默认填剩余）
+        </label>
+      )}
       <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto rounded border">
         <table className="romiku-items-table w-full min-w-[760px] table-fixed text-left text-sm">
           <colgroup>
@@ -180,7 +212,7 @@ export function ProductionCreate() {
             </tr>
           </thead>
           <tbody>
-            {items.data?.map((i) => (
+            {rows.map((i) => (
               <tr
                 key={i.id}
                 className={`border-t ${i.unallocated_quantity <= 0 ? "bg-muted text-muted-foreground" : ""}`}
@@ -210,6 +242,12 @@ export function ProductionCreate() {
                   />
                 </td>
                 <td className="p-3">
+                  <ProductSnapshotImage
+                    sku={i.sku}
+                    imageUrl={i.product_snapshot?.image_url}
+                  />
+                </td>
+                <td className="p-3">
                   {i.sku} · {i.product_snapshot?.name}
                   {i.unallocated_quantity <= 0 && <p>已全部安排</p>}
                   <AllocationDetails item={i} />
@@ -232,17 +270,27 @@ export function ProductionCreate() {
                     step="any"
                     max={Math.max(0, i.unallocated_quantity)}
                     aria-label={`生产数量 ${i.sku}`}
-                    disabled={
-                      selection[String(i.id)] === undefined ||
-                      i.unallocated_quantity <= 0
+                    disabled={i.unallocated_quantity <= 0}
+                    placeholder={
+                      i.unallocated_quantity > 0
+                        ? String(Math.max(0, i.unallocated_quantity))
+                        : undefined
                     }
                     value={selection[String(i.id)] ?? ""}
-                    onChange={(e) =>
-                      setSelection((old) => ({
-                        ...old,
-                        [i.id]: e.target.value,
-                      }))
-                    }
+                    onChange={(e) => {
+                      // Typing a quantity selects the product; clearing it
+                      // unselects it.
+                      const value = e.target.value;
+                      setSelection((old) =>
+                        value === ""
+                          ? Object.fromEntries(
+                              Object.entries(old).filter(
+                                ([id]) => id !== String(i.id),
+                              ),
+                            )
+                          : { ...old, [i.id]: value },
+                      );
+                    }}
                   />
                 </td>
               </tr>
@@ -264,6 +312,11 @@ export function ProductionCreate() {
       >
         下一步：编辑整张生产单
       </Button>
+      {Object.keys(selection).length > 0 && (
+        <span className="ml-3 text-sm text-muted-foreground">
+          已选 {Object.keys(selection).length} 个产品
+        </span>
+      )}
     </section>
   );
 }
