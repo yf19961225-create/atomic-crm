@@ -1,3 +1,4 @@
+import { ProductionSupplierSelect } from "./ProductionSupplierSelect";
 import { ProductionDueControls } from "../workbench/ProductionDueControls";
 import {
   safeRollbackEnabled,
@@ -302,6 +303,17 @@ export function ProductionWorkbench({
                   )}
             </h1>
             <p>客户：{savedBuyerName(order)}</p>
+            {!isNew && (
+              <p className="flex items-center gap-2">
+                供应商：
+                <ProductionSupplierSelect
+                  productionId={String(record.id)}
+                  supplierId={record.supplier_id}
+                  skus={lines.map((line) => String(line.sku ?? ""))}
+                  disabled={editing}
+                />
+              </p>
+            )}
             {!isNew && (
               <p className="text-muted-foreground text-sm">
                 {record.document_number} ·{" "}

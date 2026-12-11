@@ -1,3 +1,4 @@
+import { ProductionSupplierSelect } from "./ProductionSupplierSelect";
 import { ProductionDueControls } from "../workbench/ProductionDueControls";
 import { safeRollbackEnabled } from "../workbench/rollbackPolicy";
 import { orderDeliveryDateLabel } from "../shared/businessDate";
@@ -382,11 +383,10 @@ function ProductionChildren({
             </span>
           )}
       </Link>
-      <span>
-        {row.supplier_snapshot?.name ||
-          suppliers.data?.data.find((s) => s.id === row.supplier_id)?.name ||
-          "未指定供应商"}
-      </span>
+      <ProductionSupplierSelect
+        productionId={String(row.id)}
+        supplierId={row.supplier_id}
+      />
       <InlineStatusSelect
         resource="romiku_production_orders"
         recordId={String(row.id)}
