@@ -157,7 +157,7 @@ export function ProductionWorkbench({
     setFilling(true);
     setFillMessage("");
     try {
-      const result = await fillBlanksFromLibrary(lines);
+      const result = await fillBlanksFromLibrary(lines, source.data ?? []);
       setLines(result.lines);
       setFillMessage(
         `已补全 ${result.filled} 个产品。` +
@@ -547,6 +547,9 @@ export function ProductionWorkbench({
                   ? "正在从产品库补全…"
                   : "从产品库补全空白的名称、规格、图片"}
               </Button>
+              <span className="text-xs text-muted-foreground">
+                规格取自订单；名称和图片取自产品库。只补空白，不改已填内容。
+              </span>
               {fillMessage && (
                 <span role="status" className="text-sm">
                   {fillMessage}

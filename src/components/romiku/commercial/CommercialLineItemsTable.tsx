@@ -403,7 +403,7 @@ export function CommercialLineItemsTable({
                               onSearchChange={(value) =>
                                 onBlankRowsDirtyChange?.(Boolean(value.trim()))
                               }
-                              specificationMode="all"
+                              specificationMode={orderTemplate ? "none" : "all"}
                               captureQuotePacking
                               documentLanguage={documentLanguage}
                               inputRef={(element) => {
@@ -595,7 +595,9 @@ export function CommercialLineItemsTable({
                                     rowSkuRefs.current[String(item.id)] =
                                       element;
                                   }}
-                                  specificationMode="all"
+                                  specificationMode={
+                                    orderTemplate ? "none" : "all"
+                                  }
                                   captureQuotePacking
                                   documentLanguage={documentLanguage}
                                   onSelected={(snapshot) => {
