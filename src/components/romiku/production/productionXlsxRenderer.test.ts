@@ -1,9 +1,15 @@
-import { expect, it } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import templateUrl from "@/assets/production-templates/ROMIKU生产单模板.xlsx?url";
 import { normalizeProductionExportModel } from "./productionExportModel";
 import { renderProductionXlsx } from "./productionXlsxRenderer";
+import { libraryImageUrl } from "./fillFromLibrary";
+
+vi.mock("./fillFromLibrary", () => ({ libraryImageUrl: vi.fn() }));
+beforeEach(() => {
+  vi.mocked(libraryImageUrl).mockReset().mockResolvedValue(undefined);
+});
 const template = () => fetch(templateUrl).then((r) => r.arrayBuffer());
 const item = (position: number) => ({
   position,
@@ -292,3 +298,26 @@ it.each([1, 5, 20])(
     expect(sheet.getCell(`H${count + 4}`).value).toBe(150 * count);
   },
 );
+
+it("embeds the library image of a product whose saved image is blank, like the screen shows", async () => {
+  // Arrange
+  const canvas = document.createElement("canvas");
+  canvas.width = 40;
+  canvas.height = 40;
+  canvas.getContext("2d")!.fillRect(0, 0, 40, 40);
+  vi.mocked(libraryImageUrl).mockResolvedValue(canvas.toDataURL("image/png"));
+  const model = normalizeProductionExportModel({}, [
+    { ...item(1), sku: "QX13", product_snapshot: {} },
+  ]);
+
+  // Act
+  const zip = await JSZip.loadAsync(
+    await renderProductionXlsx(model, await template()),
+  );
+
+  // Assert
+  expect(libraryImageUrl).toHaveBeenCalledWith("QX13");
+  expect(
+    Object.keys(zip.files).filter((f) => /^xl\/media\/image\d+\.png$/.test(f)),
+  ).toHaveLength(1);
+});
