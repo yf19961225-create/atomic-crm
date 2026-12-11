@@ -444,11 +444,62 @@ it("quote packing edits preserve the quotation quantity when cartons are not par
   await screen.getByLabelText("Qty/Ctn", { exact: true }).fill("30");
   await expect.poll(() => changes.length).toBeGreaterThan(0);
   expect(changes.at(-1)?.[0].quantity).toBe(1);
-  expect(changes.at(-1)?.[0].packing_snapshot).toMatchObject({ qty_per_carton: "30" });
+  expect(changes.at(-1)?.[0].packing_snapshot).toMatchObject({
+    qty_per_carton: "30",
+  });
 });
 
 it("keeps a valid manually entered quote CBM in the staged snapshot before blur", async () => {
   const { screen, changes } = await setup("quote");
   await screen.getByLabelText("CBM", { exact: true }).fill("0.150");
-  await expect.poll(() => (changes.at(-1)?.[0].packing_snapshot as Record<string, unknown>)?.carton_cbm).toBe(0.15);
+  await expect
+    .poll(
+      () =>
+        (changes.at(-1)?.[0].packing_snapshot as Record<string, unknown>)
+          ?.carton_cbm,
+    )
+    .toBe(0.15);
 });
+
+it.each([
+  ["order", undefined],
+  ["pi", "110V 5W"],
+] as const)(
+  "%s line picks up library specifications only outside orders",
+  async (kind, expected) => {
+    // Arrange
+    vi.spyOn(globalThis, "fetch").mockImplementation(
+      async (input) =>
+        new Response(
+          JSON.stringify(
+            String(input).startsWith("/api/product-catalog")
+              ? {
+                  result: [
+                    {
+                      _id: "lamp",
+                      sku: "LAMP-1",
+                      isPublished: true,
+                      name: { zh: "美甲灯" },
+                      parameters: [
+                        { label: { zh: "参数" }, value: { zh: "110V 5W" } },
+                      ],
+                    },
+                  ],
+                }
+              : { images: {}, powerSupplies: {} },
+          ),
+        ),
+    );
+    const { screen, changes } = await setup(kind, 0);
+
+    // Act
+    await screen.getByLabelText("搜索 SKU 或产品").fill("LAMP-1");
+    await userEvent.keyboard("{Enter}");
+
+    // Assert
+    await expect
+      .poll(() => changes.at(-1)?.[0]?.product_snapshot?.name)
+      .toBe("美甲灯");
+    expect(changes.at(-1)?.[0]?.product_snapshot?.specification).toBe(expected);
+  },
+);

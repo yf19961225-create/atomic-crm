@@ -934,7 +934,7 @@ it("works out the carton count from quantity and per-carton until cartons are ty
     .toHaveValue(5);
 });
 
-it("fills blank product names and specifications from the library without touching filled ones", async () => {
+it("fills blank specifications from the order and blank names from the library, never from library specs", async () => {
   // Arrange
   vi.stubGlobal(
     "fetch",
@@ -954,7 +954,7 @@ it("fills blank product names and specifications from the library without touchi
                           parameters: [
                             {
                               label: { zh: "参数" },
-                              value: { zh: "15ml" },
+                              value: { zh: "CMS 15ml" },
                             },
                           ],
                         },
@@ -968,6 +968,20 @@ it("fills blank product names and specifications from the library without touchi
     ),
   );
   const { screen } = await setup();
+  const allocations = await readAllocations({ source_order_id: "o" });
+  readAllocations.mockResolvedValue(
+    (allocations ?? []).map((i: { sku: string; product_snapshot: object }) =>
+      i.sku === "G03"
+        ? {
+            ...i,
+            product_snapshot: {
+              ...i.product_snapshot,
+              specification: "订单规格 15ml",
+            },
+          }
+        : i,
+    ),
+  );
   await screen.getByRole("button", { name: "编辑", exact: true }).click();
 
   // Act
@@ -978,13 +992,12 @@ it("fills blank product names and specifications from the library without touchi
   // Assert
   await expect
     .element(screen.getByLabelText("产品规格 G03", { exact: true }))
-    .toHaveValue("15ml");
+    .toHaveValue("订单规格 15ml");
   await expect
     .element(screen.getByLabelText("产品名称 G03", { exact: true }))
     .toHaveValue("Gel");
   await expect
     .element(screen.getByLabelText("产品规格 SUN5", { exact: true }))
     .toHaveValue("Original");
-  await expect.element(screen.getByRole("status")).toHaveTextContent("SUN5");
   vi.unstubAllGlobals();
 });

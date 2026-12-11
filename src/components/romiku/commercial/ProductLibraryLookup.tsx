@@ -148,7 +148,10 @@ export function createItemSnapshot(
       automatic_text: text,
       translation_pending: [
         !text.name && "name",
-        !specification && "specification",
+        // Without an imported specification there is nothing to translate.
+        options.includeSpecification !== false &&
+          !specification &&
+          "specification",
       ].filter(Boolean),
       image_url: resolvedImageUrl ?? null,
       moq: product.moqQuantity ?? null,

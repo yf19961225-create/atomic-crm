@@ -18,12 +18,22 @@ export const lineHasBlanks = (line: RaRecord) => {
 };
 
 /**
- * Reads the product library (read only) for lines with blank name,
- * specification or image, and returns the lines with only those blanks filled
- * from the one product whose SKU matches exactly. Filled text stays in this
- * production order's own snapshot; nothing is written to the library.
+ * Fills only blank fields of production lines. The specification always comes
+ * from the line's own order item (the order is where it is written by hand);
+ * name and image come from the product library (read only) for the one
+ * product whose SKU matches exactly. Filled values stay in this production
+ * order's own snapshot; nothing is written to the order or the library.
  */
-export async function fillBlanksFromLibrary(lines: RaRecord[]) {
+export async function fillBlanksFromLibrary(
+  lines: RaRecord[],
+  orderItems: RaRecord[] = [],
+) {
+  const orderSpec = (line: RaRecord) => {
+    const source = orderItems.find((i) => i.id === line.source_order_item_id);
+    const spec = (source?.product_snapshot as Record<string, unknown>)
+      ?.specification;
+    return blank(spec) ? undefined : String(spec);
+  };
   const source = createSanityCatalogSource();
   const skus = [
     ...new Set(lines.filter(lineHasBlanks).map((l) => String(l.sku))),
@@ -40,15 +50,18 @@ export async function fillBlanksFromLibrary(lines: RaRecord[]) {
   );
   let filled = 0;
   const next = lines.map((line) => {
+    if (!lineHasBlanks(line)) return line;
     const product = found.get(String(line.sku));
-    if (!product || !lineHasBlanks(line)) return line;
     const snapshot = (line.product_snapshot ?? {}) as Record<string, unknown>;
-    const text = productText(product, "zh");
-    const image = sanityProductImageUrls(product.images)[0];
+    const name = product ? productText(product, "zh").name : "";
+    const image = product
+      ? sanityProductImageUrls(product.images)[0]
+      : undefined;
+    const specification = orderSpec(line);
     const patch = {
-      ...(blank(snapshot.name) && text.name ? { name: text.name } : {}),
-      ...(blank(snapshot.specification) && text.specification
-        ? { specification: text.specification }
+      ...(blank(snapshot.name) && name ? { name } : {}),
+      ...(blank(snapshot.specification) && specification
+        ? { specification }
         : {}),
       ...(blank(snapshot.image_url) && image ? { image_url: image } : {}),
     };
