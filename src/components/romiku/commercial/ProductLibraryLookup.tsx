@@ -239,7 +239,7 @@ export async function snapshotsForSkus(
   const found = await Promise.all(
     skus.map(async (sku) => {
       const page = await source
-        .getPage({ search: sku, includeUnpublished: true })
+        .getPage({ search: sku, includeUnpublished: false })
         .catch(() => undefined);
       return page ? exactSkuMatch(page.products, sku) : undefined;
     }),
@@ -406,9 +406,8 @@ export function ProductLibraryLookup({
     const current = () =>
       !controller.signal.aborted && generation.current === query.version;
     createSanityCatalogSource()
-      // Products not shown on the website are still in the CRM's library.
       .getPage(
-        { search: query.text, includeUnpublished: true },
+        { search: query.text, includeUnpublished: false },
         controller.signal,
       )
       .then(async (page) => {
@@ -631,11 +630,6 @@ export function ProductLibraryLookup({
                   <span className="block truncate whitespace-nowrap">
                     <strong>{product.sku}</strong> ·{" "}
                     {product.name?.zh ?? product.name?.en ?? "未命名产品"}
-                    {product.isPublished === false && (
-                      <span className="ml-2 text-xs text-muted-foreground">
-                        未上架
-                      </span>
-                    )}
                   </span>
                   {productText(product, "zh").specification && (
                     <span className="block truncate whitespace-nowrap text-xs text-muted-foreground">

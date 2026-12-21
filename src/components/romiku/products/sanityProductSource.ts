@@ -82,7 +82,7 @@ export const createSanityProductSource = (
       return {
         status: "error",
         sku,
-        message: "Sanity 产品查询失败。",
+        message: "官网产品查询失败。",
       };
     }
   },

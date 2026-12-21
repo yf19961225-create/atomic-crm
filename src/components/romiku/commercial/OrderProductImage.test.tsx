@@ -268,7 +268,7 @@ it("looks up website images for all rows of a document in one request", async ()
   ]);
 });
 
-it("finds images of library products that are not published on the website", async () => {
+it("recovers a missing image from the published catalog only", async () => {
   // Arrange
   // A same-origin file, so the image really loads in the test browser.
   const catalogImage = `${window.location.origin}/romiku-wordmark.png`;
@@ -277,13 +277,13 @@ it("finds images of library products that are not published on the website", asy
       new Response(
         JSON.stringify(
           url.startsWith("/api/product-catalog")
-            ? url.includes("includeUnpublished=true")
+            ? url.includes("includeUnpublished=false")
               ? {
                   result: [
                     {
-                      _id: "hidden",
+                      _id: "active",
                       sku: "TCD071",
-                      isPublished: false,
+                      isPublished: true,
                       images: [{ url: catalogImage }],
                     },
                   ],

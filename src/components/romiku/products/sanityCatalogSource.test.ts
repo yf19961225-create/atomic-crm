@@ -1,6 +1,6 @@
+import { canonicalSkuSearch } from "../../../../shared/productCatalogQuery";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  buildCatalogQuery,
   mapCatalogPage,
   type SanityCatalogRecord,
 } from "./sanityCatalogSource";
@@ -29,20 +29,6 @@ describe("Sanity catalog source", () => {
     expect(fetchMock).toHaveBeenCalledWith(
       "/api/product-catalog?search=%E6%94%B6%E7%BA%B3&includeUnpublished=false&cursorSku=RMK-100&cursorId=sanity-1&cursorRank=4&cursorSearch=published%3A%E6%94%B6%E7%BA%B3&pageSize=50",
     );
-  });
-
-  it("builds a parameterized read-only published catalog query", () => {
-    const query = buildCatalogQuery({
-      search: "收纳",
-      includeUnpublished: false,
-    });
-    expect(query.query).toContain("isPublished == true");
-    expect(query.query).toContain('!(_id in path("drafts.**"))');
-    expect(query.query).toContain(
-      'order(_catalogRank asc, coalesce(sku, "") asc, _id asc)',
-    );
-    expect(query.limit).toBe(51);
-    expect(query.params.search).toBe("*收纳*");
   });
 
   it("uses sku then id cursor so duplicate and empty SKUs page exactly once", () => {
@@ -86,14 +72,6 @@ describe("Sanity catalog source", () => {
 it.each(["XSUV-704", "XSUV704", "xsuv 704", "xsuv_704"])(
   "canonicalizes query %s at the same boundary as stored SKU",
   (search) => {
-    const result = buildCatalogQuery({ search, includeUnpublished: false });
-    expect(result.params).toMatchObject({
-      canonical: "xsuv704",
-      canonicalPartial: "*xsuv704*",
-    });
-    expect(result.query).toContain("string::split");
-    expect(result.query).toContain("array::join");
-    expect(result.query).toContain("_catalogRank asc");
-    expect(result.limit).toBe(51);
+    expect(canonicalSkuSearch(search)).toBe("xsuv704");
   },
 );

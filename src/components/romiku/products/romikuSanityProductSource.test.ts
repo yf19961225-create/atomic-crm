@@ -1,7 +1,7 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi, afterEach } from "vitest";
 import {
   mapRomikuSanityRecord,
-  romikuSanityConfig,
+  createRomikuSanityProductSource,
 } from "./romikuSanityProductSource";
 
 describe("ROMIKU Sanity mapping", () => {
@@ -40,10 +40,36 @@ describe("ROMIKU Sanity mapping", () => {
       parameters: [{ label: { en: "Material" }, value: { en: "PP" } }],
       category: { _ref: "category-storage" },
     });
-    expect(romikuSanityConfig).toEqual({
-      projectId: "gxuvcyaa",
-      dataset: "production",
-      apiVersion: "2025-07-05",
+  });
+  afterEach(() => vi.unstubAllGlobals());
+  it("only links an exact current SKU, even when the legacy ID differs", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json({
+        result: [
+          {
+            _id: "product-sunc11",
+            sku: "QBC11",
+            name: { zh: "美甲灯" },
+            isPublished: true,
+          },
+          { _id: "product-f21", sku: "F21", isPublished: false },
+          { _id: "product-sunf21", sku: "SUNF21", isPublished: true },
+        ],
+      }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const source = createRomikuSanityProductSource();
+    expect(await source.findBySku("QBC11")).toMatchObject({
+      status: "matched",
+      product: { sanityProductId: "product-sunc11" },
     });
+    expect(await source.findBySku("F21")).toMatchObject({
+      status: "unmatched",
+    });
+    expect(fetcher).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^\/api\/product-catalog\?search=QBC11&includeUnpublished=false/,
+      ),
+    );
   });
 });

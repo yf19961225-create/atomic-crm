@@ -15,7 +15,7 @@ const ProductExtensionsList = () => (
   >
     <DataTable bulkActionButtons={false}>
       <DataTable.Col source="sku" />
-      <DataTable.Col source="sanity_product_id" label="Sanity 产品 ID" />
+      <DataTable.Col source="sanity_product_id" label="产品关联 ID" />
       <DataTable.Col source="internal_notes" label="内部备注" />
       <DataTable.Col label="">
         <EditButton label="编辑扩展信息" />
@@ -76,7 +76,8 @@ export const ProductLibrary = () => (
         产品库
       </h1>
       <p className="text-muted-foreground">
-        由 CRM 管理产品备注和供应商采购信息；产品主数据在 Sanity 中保持只读。
+        产品目录随官网正式发布自动更新。内部备注、供应商和采购信息在 CRM
+        中管理。
       </p>
     </div>
     <Tabs defaultValue="catalog">

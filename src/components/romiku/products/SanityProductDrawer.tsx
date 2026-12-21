@@ -57,7 +57,7 @@ const fieldValue = (value: unknown) =>
     ? String(value)
     : value == null
       ? "—"
-      : JSON.stringify(value);
+      : productText(value as Record<string, string>);
 
 const emptySupplierForm = () => ({
   supplier_id: "",
@@ -482,7 +482,7 @@ const ProductDrawerSession = ({
         <SheetHeader>
           <SheetTitle>{productText(product.name)}</SheetTitle>
           <SheetDescription>
-            名称、图片和参数来自网站（只读）；采购资料保存在 CRM。
+            名称、图片和参数随官网更新，采购资料保存在 CRM。
           </SheetDescription>
         </SheetHeader>
         <ProductDrawerFacts
@@ -504,6 +504,42 @@ const ProductDrawerSession = ({
             sizeClassName="h-32 w-32"
             emptyLabel="暂无产品图片"
           />
+          {(product.images?.length ?? 0) > 1 || product.colors?.length ? (
+            <div className="flex flex-wrap gap-2" aria-label="产品相册和颜色">
+              {[
+                ...(product.images ?? []).map(({ url }, i) => ({
+                  url,
+                  label: "主图 " + (i + 1),
+                })),
+                ...(product.colors ?? []).map(({ name, image }, i) => ({
+                  url: image.url,
+                  label: productText(name) || "颜色 " + (i + 1),
+                })),
+              ].map(
+                ({ url, label }, i) =>
+                  url && (
+                    <a
+                      key={i}
+                      href={url}
+                      target="_blank"
+                      rel="noreferrer"
+                      title={label}
+                      className="block max-w-20 text-center text-xs"
+                    >
+                      <img
+                        alt={label}
+                        src={url}
+                        loading="lazy"
+                        width={64}
+                        height={64}
+                        className="mx-auto size-16 rounded border object-contain"
+                      />
+                      <span className="block truncate">{label}</span>
+                    </a>
+                  ),
+              )}
+            </div>
+          ) : null}
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <dt>货号</dt>
             <dd>{product.sku ?? "—"}</dd>
@@ -517,8 +553,17 @@ const ProductDrawerSession = ({
             <dd>{productText(product.category?.title)}</dd>
             <dt>起订量</dt>
             <dd>
-              {product.moqQuantity ?? "—"} {productText(product.moqUnit)}
+              {product.moqQuantity == null
+                ? "待确认"
+                : [product.moqQuantity, productText(product.moqUnit)].join(" ")}
             </dd>
+            {product.powerSupply &&
+              Object.values(product.powerSupply).some(Boolean) && (
+                <>
+                  <dt>供电方式</dt>
+                  <dd>{productText(product.powerSupply)}</dd>
+                </>
+              )}
             <dt>包装</dt>
             <dd>{productText(product.packaging)}</dd>
             <dt>每箱数量</dt>

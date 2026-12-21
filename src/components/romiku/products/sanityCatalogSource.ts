@@ -1,20 +1,17 @@
 import {
-  buildCatalogQuery,
+  type StorefrontRecord,
+  type CatalogCategory,
   catalogPageSize,
   catalogSearchKey,
   type CatalogFilter,
 } from "../../../../shared/productCatalogQuery";
-export { buildCatalogQuery, catalogPageSize };
+export { catalogPageSize };
 export type { CatalogFilter };
-export type SanityCatalogCategory = {
-  _id?: string;
-  title?: Record<string, string>;
-  slug?: { current?: string };
-  parent?: SanityCatalogCategory;
-};
+export type SanityCatalogCategory = CatalogCategory;
 export type SanityCatalogRecord = {
   _id: string;
   _catalogRank?: number;
+  colors?: StorefrontRecord["colors"];
   sku?: string | null;
   name?: Record<string, string>;
   images?: Array<{ url?: string }>;
@@ -83,8 +80,12 @@ export const createSanityCatalogSource = () => ({
     const url = `/api/product-catalog?${params}`;
     const response = await (signal ? fetch(url, { signal }) : fetch(url));
     if (!response.ok)
-      throw new Error(`Sanity catalog request failed: ${response.status}`);
+      throw new Error(`Storefront catalog request failed: ${response.status}`);
     const body = (await response.json()) as { result?: SanityCatalogRecord[] };
-    return mapCatalogPage(body.result ?? [], catalogPageSize, filter);
+    return mapCatalogPage(
+      (body.result ?? []).filter((record) => record.isPublished !== false),
+      catalogPageSize,
+      filter,
+    );
   },
 });

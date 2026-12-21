@@ -1,13 +1,11 @@
+import { catalogPage, loadCatalog } from "../server/storefrontCatalog.js";
 import {
-  buildCatalogQuery,
   catalogPageSize,
   catalogSearchKey,
   type CatalogFilter,
 } from "../shared/productCatalogQuery.js";
 const maxSearchLength = 200;
 const maxCursorLength = 500;
-const sanityCatalogEndpoint =
-  "https://gxuvcyaa.api.sanity.io/v2025-07-05/data/query/production";
 const reject = (status: number, error: string, headers?: HeadersInit) =>
   Response.json(
     { error },
@@ -80,26 +78,20 @@ export default {
     const filter = parseFilter(new URL(request.url));
     if (!filter) return reject(400, "invalid_catalog_parameters");
 
-    const catalog = buildCatalogQuery(filter);
-    const params = new URLSearchParams({
-      query: catalog.query,
-      ...Object.fromEntries(
-        Object.entries(catalog.params).map(([key, value]) => [
-          `$${key}`,
-          JSON.stringify(value),
-        ]),
-      ),
-      $limit: String(catalog.limit),
-    });
     try {
-      const response = await fetch(`${sanityCatalogEndpoint}?${params}`, {
-        method: "GET",
-      });
-      if (!response.ok) return reject(502, "catalog_upstream_unavailable");
-      const body = (await response.json()) as { result?: unknown };
-      if (!Array.isArray(body.result))
-        return reject(502, "catalog_upstream_unavailable");
-      return Response.json({ result: body.result });
+      // includeUnpublished is accepted for existing tabs, but the only authority
+      // is the current, published storefront. A search never broadens access.
+      const catalog = await loadCatalog();
+      const result = catalogPage(catalog, filter);
+      return Response.json(
+        { result },
+        {
+          headers: {
+            "Cache-Control": "private, no-store",
+            "X-Catalog-Revision": catalog.revision,
+          },
+        },
+      );
     } catch {
       return reject(502, "catalog_upstream_unavailable");
     }

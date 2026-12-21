@@ -4,43 +4,119 @@ import endpoint from "../api/product-catalog";
 const request = (path = "") =>
   new Request(`https://crm.example.test/api/product-catalog${path}`);
 
+import { indexSnapshot, catalogPage } from "./storefrontCatalog";
+const item = (sku: string) => ({
+  _id: "old-" + sku,
+  sku,
+  name: { zh: "美甲灯" },
+  images: [
+    {
+      url: "https://www.romiku.com/media/products/1234567890abcdef12345678.webp",
+    },
+  ],
+  category: { title: { en: "Lamp" }, parent: { title: { es: "Máquinas" } } },
+  isPublished: true as const,
+});
+const data = (result: ReturnType<typeof item>[]) => ({
+  version: 1,
+  count: result.length,
+  result,
+  revision: "123456789abc",
+});
 describe("product catalog API", () => {
   const fetchMock = vi.fn();
-
   beforeEach(() => {
+    vi.resetModules();
+    vi.stubEnv("STOREFRONT_CATALOG_KEY", "test-key");
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
   });
-
-  afterEach(() => vi.unstubAllGlobals());
-
-  it("returns the fixed public Sanity catalog query result", async () => {
-    fetchMock.mockResolvedValue(
-      Response.json({ result: [{ _id: "sanity-1", sku: "RMK-100" }] }),
-    );
-
-    const response = await endpoint.fetch(
-      request(
-        "?search=%E6%94%B6%E7%BA%B3&includeUnpublished=false&pageSize=50",
-      ),
-    );
-
-    expect(response.status).toBe(200);
-    await expect(response.json()).resolves.toEqual({
-      result: [{ _id: "sanity-1", sku: "RMK-100" }],
-    });
-    expect(fetchMock).toHaveBeenCalledOnce();
-    const [url, options] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(url).toContain(
-      "https://gxuvcyaa.api.sanity.io/v2025-07-05/data/query/production?",
-    );
-    expect(options).toEqual({ method: "GET" });
-    const params = new URL(url).searchParams;
-    expect(params.get("$search")).toBe('"*收纳*"');
-    expect(params.get("$limit")).toBe("51");
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
-  it("rejects every non-GET request before it reaches Sanity", async () => {
+  it("rejects partial, ambiguous, or unpublished catalogs", () => {
+    for (const broken of [
+      data([]),
+      data([item("X"), item("X")]),
+      { ...data([item("X")]), count: 2 },
+      {
+        ...data([item("X")]),
+        result: [{ ...item("X"), isPublished: false as unknown as true }],
+      },
+      data([{ ...item("X"), images: [{ url: "https://invalid.example/" }] }]),
+    ])
+      expect(() => indexSnapshot(broken)).toThrow();
+  });
+
+  it("keeps exact SKUs ahead of partial matches and searches localized ancestors", () => {
+    const snapshot = indexSnapshot(
+      data(["SUNF21", "F-21", "F21-R", "F21"].map(item)),
+    );
+    const page = (search: string) =>
+      catalogPage(snapshot, { search, includeUnpublished: false });
+    expect(page("F21").map((p) => p.sku)).toEqual([
+      "F21",
+      "F-21",
+      "F21-R",
+      "SUNF21",
+    ]);
+    expect(page("máquinas")).toHaveLength(4);
+    expect(page("美甲灯")).toHaveLength(4);
+    expect(page("F21#")).toHaveLength(0);
+  });
+
+  it("covers every row over ranked 50-item cursor pages without duplicates", () => {
+    const snapshot = indexSnapshot(
+      data(Array.from({ length: 2107 }, (_, i) => item("X" + i))),
+    );
+    const filter = { search: "X", includeUnpublished: false };
+    const seen = new Set();
+    let page = catalogPage(snapshot, filter);
+    for (let i = 0; page.length && i < 50; i++) {
+      const visible = page.slice(0, 50);
+      for (const product of visible) {
+        expect(seen.has(product.sku)).toBe(false);
+        seen.add(product.sku);
+      }
+      const last = visible.at(-1)!;
+      page = catalogPage(snapshot, {
+        ...filter,
+        after: {
+          skuSort: last.sku,
+          id: last._id,
+          rank: last._catalogRank,
+          searchKey: "published:x",
+        },
+      });
+    }
+    expect(seen.size).toBe(2107);
+  });
+
+  it("retries failures, coalesces reads and never sends browser input or secrets downstream", async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response("error", { status: 503 }))
+      .mockResolvedValueOnce(Response.json(data([item("A1")])));
+    expect((await endpoint.fetch(request())).status).toBe(502);
+    const [res, other] = await Promise.all([
+      endpoint.fetch(
+        request("?search=A1&includeUnpublished=true&query=override"),
+      ),
+      endpoint.fetch(request("?search=f21")),
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe(
+      "https://www.romiku.com/api/storefront-catalog.php",
+    );
+    expect(res.headers.get("x-catalog-revision")).toBe("123456789abc");
+    expect(await res.json()).toEqual({
+      result: [{ ...item("A1"), _catalogRank: 0 }],
+    });
+    expect(await other.json()).toEqual({ result: [] });
+  });
+
+  it("rejects every non-GET request before it reaches the storefront", async () => {
     const response = await endpoint.fetch(
       new Request("https://crm.example.test/api/product-catalog", {
         method: "POST",
@@ -49,21 +125,6 @@ describe("product catalog API", () => {
 
     expect(response.status).toBe(405);
     expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it("does not accept a client supplied GROQ query", async () => {
-    fetchMock.mockResolvedValue(Response.json({ result: [] }));
-
-    const response = await endpoint.fetch(
-      request("?query=*%5B_type%3D%3D%27secret%27%5D&pageSize=50"),
-    );
-
-    expect(response.status).toBe(200);
-    const [url] = fetchMock.mock.calls[0] as [string];
-    expect(url).not.toContain("secret");
-    expect(new URL(url).searchParams.get("query")).toContain(
-      '_type == "product"',
-    );
   });
 
   it("validates cursor pairs and the fixed page size", async () => {
@@ -102,28 +163,6 @@ it.each([
   try {
     expect((await endpoint.fetch(request(path))).status).toBe(400);
     expect(upstream).not.toHaveBeenCalled();
-  } finally {
-    vi.unstubAllGlobals();
-  }
-});
-
-it("accepts an empty stored SKU in a complete query-bound continuation", async () => {
-  const upstream = vi.fn().mockResolvedValue(Response.json({ result: [] }));
-  vi.stubGlobal("fetch", upstream);
-  try {
-    expect(
-      (
-        await endpoint.fetch(
-          request(
-            "?cursorSku=&cursorId=id&cursorRank=0&cursorSearch=published%3A",
-          ),
-        )
-      ).status,
-    ).toBe(200);
-    const p = new URL(upstream.mock.calls[0][0]).searchParams;
-    expect(p.get("$afterId")).toBe('"id"');
-    expect(p.get("$afterSku")).toBe('""');
-    expect(p.get("$limit")).toBe("51");
   } finally {
     vi.unstubAllGlobals();
   }

@@ -297,7 +297,7 @@ describe("Product Library item snapshots", () => {
     await userEvent.keyboard("{ArrowDown}{Enter}");
     expect(onSelected.mock.calls[0]?.[0]?.sku).toBe("KEY-1");
   });
-  it("links the library product when leaving the box on its exact SKU", async () => {
+  it("cannot auto-select an inactive or similar product on blur", async () => {
     // Arrange
     const onSelected = vi.fn();
     const onManualSku = vi.fn();
@@ -342,18 +342,15 @@ describe("Product Library item snapshots", () => {
     );
     await screen.getByLabelText("搜索 SKU 或产品").fill("rntc006");
     await expect
-      .element(screen.getByRole("button", { name: /RNTC006 · 未上架磨头/ }))
+      .element(screen.getByRole("button", { name: /RNTC0061 · 相似产品/ }))
       .toBeVisible();
-    await expect.element(screen.getByText("未上架")).toBeVisible();
+    expect(screen.getByText("未上架磨头").query()).toBeNull();
 
     // Act
     await screen.getByRole("button", { name: "离开搜索" }).click();
 
     // Assert
-    await expect
-      .poll(() => onSelected.mock.calls[0]?.[0]?.product_snapshot?.name)
-      .toBe("未上架磨头");
-    expect(onManualSku).not.toHaveBeenCalled();
+    expect(onSelected).not.toHaveBeenCalled();
   });
 
   it("anchors the results to the input, at least 480px wide, and flips above near viewport bottom", () => {

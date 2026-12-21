@@ -1,6 +1,6 @@
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
-import { OutboundBoard } from "./OutboundBoard";
+import { OutboundBoard } from "./OutboundBoard.tsx";
 import { WorkflowPage, type WorkflowConfig } from "./WorkflowPage";
 import { ownerField } from "./WorkflowFields";
 import { RelatedRecords } from "./RelatedRecords";

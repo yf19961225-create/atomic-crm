@@ -69,7 +69,7 @@ describe("createSanityProductSource", () => {
     await expect(source.findBySku("RMK-100")).resolves.toEqual({
       status: "error",
       sku: "RMK-100",
-      message: "Sanity 产品查询失败。",
+      message: "官网产品查询失败。",
     });
   });
 });

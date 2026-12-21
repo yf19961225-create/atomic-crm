@@ -42,7 +42,7 @@ export async function fillBlanksFromLibrary(
     await Promise.all(
       skus.map(async (sku) => {
         const page = await source
-          .getPage({ search: sku, includeUnpublished: true })
+          .getPage({ search: sku, includeUnpublished: false })
           .catch(() => undefined);
         return [sku, page && exactSkuMatch(page.products, sku)] as const;
       }),
@@ -76,7 +76,7 @@ export async function fillBlanksFromLibrary(
 export async function libraryImageUrl(sku: string) {
   if (!sku) return undefined;
   const page = await createSanityCatalogSource()
-    .getPage({ search: sku, includeUnpublished: true })
+    .getPage({ search: sku, includeUnpublished: false })
     .catch(() => undefined);
   const product = page && exactSkuMatch(page.products, sku);
   return product ? sanityProductImageUrls(product.images)[0] : undefined;

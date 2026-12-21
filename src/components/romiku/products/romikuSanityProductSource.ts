@@ -4,12 +4,7 @@ import {
 } from "./sanityProductSource";
 import { sanityProductImageUrls } from "./websiteProductImages";
 
-export const romikuSanityConfig = {
-  projectId: "gxuvcyaa",
-  dataset: "production",
-  apiVersion: "2025-07-05",
-} as const;
-
+import { createSanityCatalogSource } from "./sanityCatalogSource";
 type SanityRecord = {
   _id: string;
   sku: string;
@@ -29,8 +24,6 @@ type SanityRecord = {
   sortOrder?: number;
   colors?: unknown;
 };
-
-const query = `*[_type == "product" && sku == $sku][0]{_id,sku,name,images[]{url},parameters[]{label,value},category->{_id,title,slug},moqQuantity,moqUnit,packaging,cartonQty,powerSupply,isPublished,sortOrder,colors}`;
 
 export const mapRomikuSanityRecord = (
   record: unknown,
@@ -58,14 +51,14 @@ export const mapRomikuSanityRecord = (
 export const createRomikuSanityProductSource = () =>
   createSanityProductSource({
     lookupBySku: async (sku) => {
-      const endpoint = `https://${romikuSanityConfig.projectId}.api.sanity.io/v${romikuSanityConfig.apiVersion}/data/query/${romikuSanityConfig.dataset}`;
-      const response = await fetch(
-        `${endpoint}?query=${encodeURIComponent(query)}&$sku=${encodeURIComponent(JSON.stringify(sku))}`,
+      const page = await createSanityCatalogSource().getPage({
+        search: sku,
+        includeUnpublished: false,
+      });
+      const matches = page.products.filter(
+        (product) => product.isPublished && product.sku === sku,
       );
-      if (!response.ok)
-        throw new Error(`Sanity request failed: ${response.status}`);
-      const body = (await response.json()) as { result?: unknown };
-      return body.result ?? null;
+      return matches.length === 1 ? matches[0] : null;
     },
     mapRecord: mapRomikuSanityRecord,
   });

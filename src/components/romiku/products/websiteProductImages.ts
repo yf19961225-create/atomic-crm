@@ -13,15 +13,14 @@ const usableImageUrls = (urls: Array<string | undefined>) =>
 export const sanityProductImageUrls = (images?: Array<{ url?: string }>) =>
   usableImageUrls((images ?? []).map((image) => image?.url));
 
-// The current Sanity record is authoritative. The website index is only a
-// fallback for the same SKU when its Sanity image cannot be loaded.
+// Keep the selected product's gallery order for exact-SKU image recovery.
 export const catalogProductImageCandidates = (
   product: SanityCatalogProduct,
   websiteImageUrl?: string,
 ) =>
   usableImageUrls([...sanityProductImageUrls(product.images), websiteImageUrl]);
 
-// The catalog thumbnail favors the exact-SKU website image. Keep the Sanity
+// The catalog thumbnail favors the exact-SKU website image. Keep the
 // gallery order unchanged for consumers of catalogProductImageCandidates.
 export const catalogThumbnailImageCandidates = (
   product: SanityCatalogProduct,
@@ -33,6 +32,22 @@ export const loadWebsiteProductDetails = async (
   products: SanityCatalogProduct[],
   signal?: AbortSignal,
 ) => {
+  // Current records carry both fields. Don't fetch a second release while a
+  // quotation is being prepared. Older snapshots may only have the SKU.
+  if (
+    products.every((p) =>
+      p.images?.[0]?.url?.startsWith("https://www.romiku.com/media/products/"),
+    )
+  ) {
+    return {
+      images: new Map(products.map((p) => [p.id, p.images![0].url!])),
+      localizedPowerSupplies: new Map(
+        products.flatMap((p) =>
+          p.powerSupply ? [[p.id, p.powerSupply] as const] : [],
+        ),
+      ),
+    };
+  }
   const skus = [
     ...new Set(
       products.flatMap((product) => (product.sku ? [product.sku] : [])),

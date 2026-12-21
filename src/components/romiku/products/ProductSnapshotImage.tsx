@@ -68,9 +68,8 @@ async function exactCandidates(sku: string, signal: AbortSignal) {
   const timeout = setTimeout(abort, 8_000);
   try {
     const [catalog, websiteUrl] = await Promise.all([
-      // Unpublished products still belong to the CRM's own library.
       createSanityCatalogSource()
-        .getPage({ search: sku, includeUnpublished: true }, controller.signal)
+        .getPage({ search: sku, includeUnpublished: false }, controller.signal)
         .catch(() => undefined),
       batchedWebsiteImage(sku).catch(() => undefined),
     ]);

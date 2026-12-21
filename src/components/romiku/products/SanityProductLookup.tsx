@@ -52,13 +52,13 @@ export const SanityProductLookup = ({
       >
         查询 SKU
       </button>
-      {result.status === "loading" && <p>正在 Sanity 中查询 SKU…</p>}
+      {result.status === "loading" && <p>正在官网目录中查询货号…</p>}
       {result.status === "matched" && (
         <p>
           {result.product.title ?? "已匹配产品"} ({result.product.sku})
         </p>
       )}
-      {result.status === "unmatched" && <p>未在 Sanity 中找到匹配的 SKU。</p>}
+      {result.status === "unmatched" && <p>未找到此货号的在售商品。</p>}
       {result.status === "error" && <p>{result.message}</p>}
     </div>
   );

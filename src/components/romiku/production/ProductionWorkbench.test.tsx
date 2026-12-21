@@ -949,7 +949,7 @@ it("fills blank specifications from the order and blank names from the library, 
                         {
                           _id: "g03",
                           sku: "G03",
-                          isPublished: false,
+                          isPublished: true,
                           name: { zh: "甲油胶" },
                           parameters: [
                             {

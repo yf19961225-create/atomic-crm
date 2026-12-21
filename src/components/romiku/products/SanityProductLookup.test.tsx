@@ -22,7 +22,7 @@ describe("SanityProductLookup", () => {
 
     await screen.getByRole("button", { name: "查询 SKU" }).click();
     await expect
-      .element(screen.getByText("未在 Sanity 中找到匹配的 SKU。"))
+      .element(screen.getByText("未找到此货号的在售商品。"))
       .toBeVisible();
   });
 
@@ -49,7 +49,7 @@ describe("SanityProductLookup", () => {
 
     await screen.getByRole("button", { name: "查询 SKU" }).click();
     await expect
-      .element(screen.getByText("正在 Sanity 中查询 SKU…"))
+      .element(screen.getByText("正在官网目录中查询货号…"))
       .toBeVisible();
     resolve({
       status: "matched",
@@ -75,7 +75,7 @@ describe("SanityProductLookup", () => {
     );
     await unmatched.getByRole("button", { name: "查询 SKU" }).click();
     await expect
-      .element(unmatched.getByText("未在 Sanity 中找到匹配的 SKU。"))
+      .element(unmatched.getByText("未找到此货号的在售商品。"))
       .toBeVisible();
 
     const error = await render(
@@ -84,14 +84,14 @@ describe("SanityProductLookup", () => {
         source={source(async (sku) => ({
           status: "error",
           sku,
-          message: "Sanity 产品查询失败。",
+          message: "官网产品查询失败。",
         }))}
         onMatched={vi.fn()}
       />,
     );
     await error.getByRole("button", { name: "查询 SKU" }).last().click();
     await expect
-      .element(error.getByText("Sanity 产品查询失败。").last())
+      .element(error.getByText("官网产品查询失败。").last())
       .toBeVisible();
   });
 
@@ -115,7 +115,7 @@ describe("SanityProductLookup", () => {
     expect(onMatched).toHaveBeenCalledWith("sanity-a");
     await screen.getByRole("button", { name: "查询 SKU" }).click();
     await expect
-      .element(screen.getByText("未在 Sanity 中找到匹配的 SKU。"))
+      .element(screen.getByText("未找到此货号的在售商品。"))
       .toBeVisible();
     expect(onMatched).toHaveBeenCalledTimes(1);
   });
@@ -153,7 +153,7 @@ describe("SanityProductLookup", () => {
       product: { sanityProductId: "sanity-a", sku: "A" },
     });
     await expect
-      .element(screen.getByText("未在 Sanity 中找到匹配的 SKU。"))
+      .element(screen.getByText("未找到此货号的在售商品。"))
       .toBeVisible();
     expect(onMatched).not.toHaveBeenCalled();
   });
