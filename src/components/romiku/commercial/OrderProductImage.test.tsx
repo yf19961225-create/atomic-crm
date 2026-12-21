@@ -225,10 +225,14 @@ it("refreshes stale empty recovery metadata on a new observer without resetting 
       <OrderProductImage sku="ST210" imageUrl={null} />
     </QueryClientProvider>,
   );
-  await expect.poll(() => fetcher.mock.calls.length).toBe(2);
-  await expect
-    .element(screen.getByRole("img").first())
-    .toHaveAttribute("src", website);
+  for (const row of [0, 1]) {
+    await expect
+      .element(screen.getByRole("img").nth(row))
+      .toHaveAttribute("src", website);
+  }
+  expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+    "/api/product-images?skus=ST210",
+  ]);
 });
 
 it("looks up website images for all rows of a document in one request", async () => {
@@ -303,4 +307,80 @@ it("recovers a missing image from the published catalog only", async () => {
   await expect
     .element(screen.getByRole("img"))
     .toHaveAttribute("src", catalogImage);
+});
+
+const latePublication = () => {
+  const published: Record<string, string> = {};
+  const requests: string[] = [];
+  vi.stubGlobal("fetch", async (path: string) => {
+    requests.push(path);
+    const url = new URL(path, location.origin);
+    if (url.pathname === "/api/product-catalog")
+      return Response.json({ result: [] });
+    if (url.pathname !== "/api/product-images") throw new Error(path);
+    const skus = url.searchParams.get("skus")!.split(",");
+    return Response.json({
+      images: Object.fromEntries(
+        skus
+          .filter((sku) => published[sku])
+          .map((sku) => [sku, published[sku]]),
+      ),
+    });
+  });
+  return {
+    published,
+    requests,
+    photo: location.origin + "/romiku-wordmark.png",
+  };
+};
+
+it("shows later publications on an open order in one batch and stops polling resolved rows", async () => {
+  vi.useFakeTimers({ toFake: ["setInterval", "clearInterval"] });
+  try {
+    const { published, requests, photo } = latePublication();
+    const screen = await render(
+      <QueryClientProvider client={new QueryClient()}>
+        <OrderProductImage sku="ST210" imageUrl={null} />
+        <OrderProductImage sku="ST204" imageUrl={null} />
+        <OrderProductImage sku="ST200" imageUrl={photo} />
+      </QueryClientProvider>,
+    );
+    await expect.element(screen.getByText("暂无图片").nth(1)).toBeVisible();
+    requests.length = 0;
+    published.ST210 = photo + "?one";
+    published.ST204 = photo + "?two";
+    await vi.advanceTimersByTimeAsync(30_000);
+    await expect
+      .element(screen.getByRole("img", { name: "ST210 图片" }))
+      .toHaveClass("opacity-100");
+    await expect
+      .element(screen.getByRole("img", { name: "ST204 图片" }))
+      .toHaveAttribute("src", photo + "?two");
+    await expect
+      .element(screen.getByRole("img", { name: "ST200 图片" }))
+      .toHaveAttribute("src", photo);
+    await vi.advanceTimersByTimeAsync(90_000);
+    expect(requests).toEqual(["/api/product-images?skus=ST210%2CST204"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("rechecks an empty image when switching back from the CMS before the old cache expires", async () => {
+  const { published, photo } = latePublication();
+  const { screen } = await setup("ST210", null);
+  await expect.element(screen.getByText("暂无图片")).toBeVisible();
+  published.ST210 = photo;
+  document.dispatchEvent(new Event("visibilitychange", { bubbles: true }));
+  await expect.element(screen.getByRole("img")).toHaveAttribute("src", photo);
+});
+
+it("rechecks a missing photo on reopening the order with the same query cache", async () => {
+  const { published, photo } = latePublication();
+  const { screen, view } = await setup("ST210", null);
+  await expect.element(screen.getByText("暂无图片")).toBeVisible();
+  await screen.rerender(view("", null));
+  published.ST210 = photo;
+  await screen.rerender(view("ST210", null));
+  await expect.element(screen.getByRole("img")).toHaveAttribute("src", photo);
 });

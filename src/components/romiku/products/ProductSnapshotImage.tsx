@@ -43,7 +43,7 @@ function flushWebsiteBatch() {
  * One website image lookup for every row that asks in the same moment, so a
  * long document sends one request instead of one per row.
  */
-function batchedWebsiteImage(sku: string) {
+function batchedWebsiteImage(sku: string, refresh = false) {
   return new Promise<string | undefined>((resolve, reject) => {
     pendingSkus.set(sku, [
       ...(pendingSkus.get(sku) ?? []),
@@ -51,8 +51,10 @@ function batchedWebsiteImage(sku: string) {
     ]);
     if (!flushQueued) {
       flushQueued = true;
-      // Rows mounted in the same render ask before this microtask runs.
-      queueMicrotask(flushWebsiteBatch);
+      // First renders share a microtask. Per-row poll timers run in separate
+      // tasks, so only background refreshes need a short batching window.
+      if (refresh) setTimeout(flushWebsiteBatch, 25);
+      else queueMicrotask(flushWebsiteBatch);
     }
   });
 }
@@ -89,20 +91,40 @@ async function exactCandidates(sku: string, signal: AbortSignal) {
   }
 }
 
+type ImageRecovery = Awaited<ReturnType<typeof exactCandidates>>;
+
 function SnapshotImage({ sku, imageUrl, sizeClassName = "h-9 w-9" }: Props) {
   const primary = sanityProductImageUrls([
     { url: typeof imageUrl === "string" ? imageUrl : undefined },
   ])[0];
   const [needsRecovery, setNeedsRecovery] = useState(!primary);
   const exhausted = useCallback(() => setNeedsRecovery(true), []);
-  const recovery = useQuery({
+  const recovery = useQuery<ImageRecovery>({
     queryKey: ["product-image-recovery", sku],
     enabled: !!sku && needsRecovery,
     retry: false,
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
+    // A SKU may be published while this document is open. Only a hit is fresh.
+    staleTime: (query) =>
+      query.state.data?.candidates.length ? 5 * 60 * 1000 : 0,
+    refetchOnWindowFocus: (query) => !query.state.data?.candidates.length,
     refetchOnMount: true,
-    queryFn: ({ signal }) => exactCandidates(sku!, signal),
+    refetchInterval: (query) =>
+      query.state.data?.candidates.length === 0 ? 30_000 : false,
+    queryFn: async ({ signal, client, queryKey }) => {
+      const previous = client.getQueryData<ImageRecovery>(queryKey);
+      if (previous?.candidates.length !== 0)
+        return exactCandidates(sku!, signal);
+
+      // Both endpoints use the same published catalog. Recheck misses in a
+      // single exact-SKU batch, without repeating a catalog search per row.
+      const websiteUrl = await batchedWebsiteImage(sku!, true).catch(
+        () => undefined,
+      );
+      return {
+        candidates: sanityProductImageUrls([{ url: websiteUrl }]),
+        websiteUrl,
+      };
+    },
   });
   return (
     <ProductCandidateImage
@@ -114,7 +136,7 @@ function SnapshotImage({ sku, imageUrl, sizeClassName = "h-9 w-9" }: Props) {
       websiteUrl={recovery.data?.websiteUrl}
       alt={`${sku || "产品"} 图片`}
       sizeClassName={sizeClassName}
-      pending={recovery.isFetching}
+      pending={recovery.isLoading}
       onExhausted={exhausted}
     />
   );
