@@ -1,3 +1,5 @@
+import { serverSupabaseTarget } from "../supabase/functions/_shared/deploymentTarget.js";
+import { supabaseServerAuthHeaders } from "./supabaseServerAuth.js";
 import {
   canonicalSkuSearch,
   catalogPageSize,
@@ -77,15 +79,33 @@ export function catalogBatch(snapshot: Snapshot, skus: string[]) {
   return Array.from(keys).flatMap((key) => snapshot.byFoldedSku.get(key) ?? []);
 }
 
-async function download() {
+function catalogRequest() {
+  if (process.env.VERCEL_ENV === "preview") {
+    // A preview must not receive the storefront key or query a live CRM.
+    const get = (name: string) => process.env[name];
+    const origin = serverSupabaseTarget(get);
+    const headers = supabaseServerAuthHeaders(get);
+    if (!origin || !headers) throw new Error("preview_catalog_not_configured");
+    return {
+      url:
+        origin +
+        "/storage/v1/object/authenticated/romiku-preview-catalog/published.json",
+      headers,
+    };
+  }
   const key = process.env.STOREFRONT_CATALOG_KEY;
   if (!key) throw new Error("catalog_not_configured");
-  const response = await fetch(source, {
+  return { url: source, headers: { "X-Romiku-Catalog-Key": key } };
+}
+
+async function download() {
+  const { url, headers } = catalogRequest();
+  const response = await fetch(url, {
     method: "GET",
     redirect: "error",
     cache: "no-store",
     signal: AbortSignal.timeout(8000),
-    headers: { "X-Romiku-Catalog-Key": key },
+    headers,
   });
   if (!response.ok) throw new Error("catalog_unavailable");
   return indexSnapshot(await response.json());

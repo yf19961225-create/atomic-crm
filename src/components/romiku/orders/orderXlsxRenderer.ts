@@ -1,6 +1,6 @@
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
-import type { OrderExportModel } from "./orderExportModel";
+import type { OrderExportModel } from "./orderExportModel.js";
 
 // The fixed template keeps the product header at row 9; item rows begin at 10.
 const PRODUCT_START = 10,

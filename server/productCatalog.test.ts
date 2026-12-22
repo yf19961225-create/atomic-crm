@@ -36,6 +36,34 @@ describe("product catalog API", () => {
     vi.unstubAllEnvs();
   });
 
+  it("loads the preview snapshot only from the isolated Supabase project", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("SUPABASE_URL", "https://ciwaibtotispazfviims.supabase.co");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "only-for-preview");
+    vi.stubEnv("STOREFRONT_CATALOG_KEY", "");
+    fetchMock.mockResolvedValueOnce(Response.json(data([item("A1")])));
+    const { loadCatalog } = await import("./storefrontCatalog");
+    expect((await loadCatalog()).bySku.has("A1")).toBe(true);
+    expect(fetchMock).toHaveBeenCalledWith(
+      "https://ciwaibtotispazfviims.supabase.co/storage/v1/object/authenticated/romiku-preview-catalog/published.json",
+      expect.objectContaining({
+        headers: { apikey: "only-for-preview" },
+        redirect: "error",
+      }),
+    );
+  });
+
+  it("never sends preview credentials to production or falls back to its catalog", async () => {
+    vi.stubEnv("VERCEL_ENV", "preview");
+    vi.stubEnv("SUPABASE_URL", "https://vddjodsbmuarshnytyvb.supabase.co");
+    vi.stubEnv("SUPABASE_SECRET_KEY", "only-for-preview");
+    const { loadCatalog } = await import("./storefrontCatalog");
+    await expect(loadCatalog()).rejects.toThrow(
+      "preview_catalog_not_configured",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("rejects partial, ambiguous, or unpublished catalogs", () => {
     for (const broken of [
       data([]),

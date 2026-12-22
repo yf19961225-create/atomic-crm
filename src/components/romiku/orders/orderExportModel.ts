@@ -1,12 +1,12 @@
 import {
   lineAmount,
   type CommercialItem,
-} from "../commercial/commercialLineItems";
+} from "../commercial/commercialLineItems.js";
 import {
   orderCustomerCodeVisible,
   orderExportSnapshot,
   type ContactSnapshot,
-} from "./orderExportSnapshot";
+} from "./orderExportSnapshot.js";
 
 export type OrderExportModel = {
   worksheetName: "ORDER";
