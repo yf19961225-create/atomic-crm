@@ -5,6 +5,7 @@ import { hasAppDraft } from "../updates/drafts";
 import { QueryClient } from "@tanstack/react-query";
 import { OrderProductionPanel } from "./OrderProductionPanel";
 import { expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { CoreAdminContext } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";
@@ -42,6 +43,7 @@ async function setup(
   dataRouter = false,
   replaceOnly = false,
   allocated = false,
+  customerId: string | null = "buyer",
 ) {
   dueRpc.mockReset();
   dueRpc.mockResolvedValue({
@@ -81,11 +83,32 @@ async function setup(
       error: null,
     });
   const provider = fakeRestDataProvider({
+    romiku_suppliers: [],
+    romiku_product_suppliers: [],
+    romiku_formal_customers: [
+      {
+        id: "other",
+        name: "Historical Buyer",
+        marking_profile: { front_mark: { text: "Wrong customer" } },
+      },
+      {
+        id: "buyer",
+        name: "Current Buyer",
+        marking_profile: {
+          front_mark: { mode: "text", text: "ROMIKU FRONT" },
+          side_mark: { mode: "text", text: "CARTON 01" },
+          small_label: { mode: "text", text: "SG726" },
+          labeling_requirements: "Do not copy this",
+          production_requirements: "Do not copy this either",
+        },
+      },
+    ],
     romiku_orders: [
       {
         id: "o",
         document_number: "OD001",
         updated_at: "2026-10-04",
+        formal_customer_id: customerId,
         counterparty_snapshot: { company: "Historical Buyer" },
         production_defaults_snapshot: {
           schema_version: 2,
@@ -1000,4 +1023,168 @@ it("fills blank specifications from the order and blank names from the library, 
     .element(screen.getByLabelText("产品规格 SUN5", { exact: true }))
     .toHaveValue("Original");
   vi.unstubAllGlobals();
+});
+
+const clickAction = (name: string) =>
+  page.getByRole("button", { name, exact: true }).click();
+const field = (name: string) => page.getByLabelText(name, { exact: true });
+
+it("imports only the linked customer's front and side marks into a new draft, retaining order labels and manual notes", async () => {
+  await setup(true);
+  await field("选择 SUN5").click();
+  await clickAction("下一步：编辑整张生产单");
+  await clickAction("编辑统一要求");
+  await field("订单要求").fill("Keep this");
+  await clickAction("导入客户唛头");
+  await expect.element(field("正唛文字")).toHaveValue("ROMIKU FRONT");
+  await expect.element(field("侧唛文字")).toHaveValue("CARTON 01");
+  await expect.element(field("小标签格式文字")).toHaveValue("Made in China");
+  await expect.element(field("贴标要求")).toHaveValue("");
+  await expect.element(field("订单要求")).toHaveValue("Keep this");
+  expect(rpc).not.toHaveBeenCalled();
+  await clickAction("保存");
+  await expect
+    .poll(() => rpc.mock.calls[0]?.[1]?.header.marking_snapshot)
+    .toMatchObject({
+      front_mark: { text: "ROMIKU FRONT" },
+      side_mark: { text: "CARTON 01" },
+      small_label: { text: "Made in China" },
+      production_requirements: "Keep this",
+    });
+});
+
+it("confirms label replacement, respects cancellation and saves the label without touching a manual mark or item override", async () => {
+  await setup();
+  await clickAction("编辑统一要求");
+  await field("正唛显示方式").selectOptions("text");
+  await field("正唛文字").fill("Local front");
+  await clickAction("导入客户小标签");
+  await clickAction("取消导入");
+  await expect.element(field("小标签格式文字")).toHaveValue("Made in China");
+  await clickAction("导入客户小标签");
+  await clickAction("确认覆盖");
+  await expect.element(field("小标签格式文字")).toHaveValue("SG726");
+  await expect.element(field("正唛文字")).toHaveValue("Local front");
+  expect(rpc).not.toHaveBeenCalled();
+  await clickAction("保存");
+  await expect
+    .poll(() => rpc.mock.calls[0]?.[1])
+    .toMatchObject({
+      header: {
+        marking_snapshot: {
+          front_mark: { text: "Local front" },
+          small_label: { text: "SG726" },
+        },
+      },
+      items: expect.arrayContaining([
+        expect.objectContaining({
+          id: "l2",
+          marking_override: expect.objectContaining({
+            mode: "append",
+            labels: [expect.objectContaining({ text: "Barcode" })],
+          }),
+        }),
+      ]),
+    });
+});
+
+it("re-reads customer data, skips missing fields and never clears the other half of a mark", async () => {
+  const { provider } = await setup();
+  await clickAction("编辑");
+  await clickAction("导入客户唛头");
+  await expect.element(field("侧唛文字")).toHaveValue("CARTON 01");
+  const previousData = (
+    await provider.getOne("romiku_formal_customers", { id: "buyer" })
+  ).data;
+  await provider.update("romiku_formal_customers", {
+    id: "buyer",
+    previousData,
+    data: {
+      marking_profile: {},
+      requirements: { shipping_marks: "Revised front" },
+    },
+  });
+  await clickAction("导入客户唛头");
+  await clickAction("确认覆盖");
+  await expect.element(field("正唛文字")).toHaveValue("Revised front");
+  await expect.element(field("侧唛文字")).toHaveValue("CARTON 01");
+  await clickAction("导入客户小标签");
+  await expect
+    .element(page.getByText("该客户暂未保存小标签资料"))
+    .toBeVisible();
+  await expect.element(field("小标签格式文字")).toHaveValue("Made in China");
+  await clickAction("取消");
+  await clickAction("编辑统一要求");
+  await expect.element(field("正唛显示方式")).toHaveValue("none");
+  expect(rpc).not.toHaveBeenCalled();
+});
+it("never looks up a similarly named customer when the order is unlinked", async () => {
+  await setup(false, false, false, false, false, false, null);
+  await clickAction("编辑");
+  await expect
+    .element(page.getByRole("button", { name: "导入客户唛头" }))
+    .toBeDisabled();
+  await expect
+    .element(page.getByRole("button", { name: "导入客户小标签" }))
+    .toBeDisabled();
+  await expect.element(page.getByText(/订单未关联正式客户/)).toBeVisible();
+});
+
+it("keeps valid customer image references, ignores inactive marks and allows opting out of a label", async () => {
+  const { provider } = await setup();
+  const previousData = (
+    await provider.getOne("romiku_formal_customers", { id: "buyer" })
+  ).data;
+  const image = {
+    bucket: "romiku-marking-assets",
+    path: "customer/front.png",
+    mime_type: "image/png",
+    size: 121,
+    name: "front.png",
+  };
+  await provider.update("romiku_formal_customers", {
+    id: "buyer",
+    previousData,
+    data: {
+      marking_profile: {
+        front_mark: { mode: "image", image_asset: image },
+        side_mark: { mode: "none", text: "inactive" },
+        small_label: {
+          mode: "image",
+          image_asset: { ...image, path: "customer/label.png" },
+        },
+      },
+    },
+  });
+  await clickAction("编辑统一要求");
+  await field("小标签格式显示方式").selectOptions("none");
+  await clickAction("导入客户唛头");
+  await expect.element(field("正唛显示方式")).toHaveValue("image");
+  await expect.element(field("侧唛显示方式")).toHaveValue("none");
+  await expect.element(field("小标签格式显示方式")).toHaveValue("none");
+  await clickAction("导入客户小标签");
+  await clickAction("确认覆盖");
+  await expect.element(field("小标签格式显示方式")).toHaveValue("image");
+  await clickAction("保存");
+  await expect
+    .poll(() => rpc.mock.calls[0]?.[1]?.header.marking_snapshot)
+    .toMatchObject({
+      front_mark: { mode: "image", image_asset: image },
+      small_label: {
+        mode: "image",
+        image_asset: { path: "customer/label.png" },
+      },
+    });
+});
+
+it("keeps the existing label on a failed customer read and allows retry", async () => {
+  const { provider } = await setup();
+  await clickAction("编辑统一要求");
+  vi.spyOn(provider, "getOne").mockRejectedValueOnce(new Error("Offline"));
+  await clickAction("导入客户小标签");
+  await expect.element(page.getByText(/无法读取客户档案/)).toBeVisible();
+  await expect.element(field("小标签格式文字")).toHaveValue("Made in China");
+  await clickAction("导入客户小标签");
+  await clickAction("确认覆盖");
+  await expect.element(field("小标签格式文字")).toHaveValue("SG726");
 });
