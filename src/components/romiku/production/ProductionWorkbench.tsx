@@ -1,3 +1,4 @@
+import { CustomerMarkImport } from "./CustomerMarkImport";
 import { ProductionSupplierSelect } from "./ProductionSupplierSelect";
 import { ProductionDueControls } from "../workbench/ProductionDueControls";
 import {
@@ -400,6 +401,26 @@ export function ProductionWorkbench({
                 : "本生产单已保存要求"}
               。修改订单不会自动覆盖已创建生产单。
             </p>
+            {editing && (
+              <CustomerMarkImport
+                key={order.formal_customer_id}
+                customerId={order.formal_customer_id}
+                value={profile}
+                onImport={(patch) => {
+                  setDraft((current) => ({
+                    ...current,
+                    marking_snapshot: {
+                      ...normalizeProductionInstructions(
+                        current.marking_snapshot,
+                      ),
+                      ...patch,
+                    },
+                  }));
+                  setEditingInstructions(true);
+                  setOverAssigned(null);
+                }}
+              />
+            )}
             {editing && editingInstructions ? (
               <>
                 <ProductionInstructionsFields
