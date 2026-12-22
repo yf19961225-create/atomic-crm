@@ -27,7 +27,10 @@ export const documentSnapshotQuery = (
  */
 export function useParallelDocumentSnapshot(kind: SnapshotKind, id: string) {
   const provider = useDataProvider();
-  useQuery({ ...documentSnapshotQuery(provider, kind, id), enabled: !!id });
+  return useQuery({
+    ...documentSnapshotQuery(provider, kind, id),
+    enabled: !!id,
+  });
 }
 
 /**

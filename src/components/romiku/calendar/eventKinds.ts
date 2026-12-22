@@ -1,6 +1,5 @@
 /** What each calendar event is, and the colour family it is drawn in. */
 export const eventKinds: Record<string, { label: string; tone: string }> = {
-  inquiry_follow_up: { label: "跟进询盘", tone: "blue" },
   outbound_follow_up: { label: "跟进开发", tone: "blue" },
   quote_follow_up: { label: "跟进报价", tone: "blue" },
   pi_follow_up: { label: "跟进 PI", tone: "blue" },

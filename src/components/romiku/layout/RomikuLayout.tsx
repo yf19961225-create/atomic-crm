@@ -19,7 +19,7 @@ export const RomikuLayout = ({ children }: { children: ReactNode }) => {
   const { pathname } = useLocation();
   return (
     <SidebarProvider className="romiku-ds">
-      <Sidebar variant="floating" collapsible="icon">
+      <Sidebar variant="sidebar" collapsible="icon">
         <SidebarHeader>
           <Link
             to="/"
@@ -28,11 +28,11 @@ export const RomikuLayout = ({ children }: { children: ReactNode }) => {
           >
             <img
               alt=""
-              className="mb-1 h-auto w-32 rounded-sm bg-white p-1 group-data-[collapsible=icon]:hidden"
+              className="h-auto w-36 group-data-[collapsible=icon]:hidden"
               src={romikuBrand.darkModeLogo}
             />
-            <span className="group-data-[collapsible=icon]:hidden">
-              {romikuBrand.title}
+            <span className="ds-brand-version group-data-[collapsible=icon]:hidden">
+              CRM / 2.0
             </span>
             <span className="hidden group-data-[collapsible=icon]:inline">
               R

@@ -24,6 +24,9 @@ async function setup() {
 it("opens with the keyboard shortcut and jumps to a page by name", async () => {
   const screen = await setup();
   await userEvent.keyboard("{Control>}k{/Control}");
+  await expect
+    .element(screen.getByRole("option", { name: "网站询盘", exact: true }))
+    .not.toBeInTheDocument();
   await screen.getByPlaceholder(/搜单号/).fill("收款");
   await screen.getByRole("option", { name: "收款", exact: true }).click();
   await expect

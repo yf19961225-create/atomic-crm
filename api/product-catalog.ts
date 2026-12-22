@@ -1,4 +1,8 @@
-import { catalogPage, loadCatalog } from "../server/storefrontCatalog.js";
+import {
+  catalogBatch,
+  catalogPage,
+  loadCatalog,
+} from "../server/storefrontCatalog.js";
 import {
   catalogPageSize,
   catalogSearchKey,
@@ -75,14 +79,25 @@ export default {
   async fetch(request: Request): Promise<Response> {
     if (request.method !== "GET")
       return reject(405, "method_not_allowed", { Allow: "GET" });
-    const filter = parseFilter(new URL(request.url));
+    const url = new URL(request.url);
+    const skus = url.searchParams.getAll("sku");
+    if (
+      skus.length &&
+      (skus.length > catalogPageSize ||
+        [...url.searchParams.keys()].some((key) => key !== "sku") ||
+        skus.some((s) => !s.trim() || s.length > maxSearchLength))
+    )
+      return reject(400, "invalid_catalog_parameters");
+    const filter = parseFilter(url);
     if (!filter) return reject(400, "invalid_catalog_parameters");
 
     try {
       // includeUnpublished is accepted for existing tabs, but the only authority
       // is the current, published storefront. A search never broadens access.
       const catalog = await loadCatalog();
-      const result = catalogPage(catalog, filter);
+      const result = skus.length
+        ? catalogBatch(catalog, skus)
+        : catalogPage(catalog, filter);
       return Response.json(
         { result },
         {

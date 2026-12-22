@@ -142,10 +142,7 @@ export function ReceivablesPage() {
       <div className="ds-page-heading flex flex-wrap items-center justify-between gap-2">
         <h1 className="text-3xl font-semibold">收款</h1>
       </div>
-      <div
-        aria-label="收款概况"
-        className="grid grid-cols-2 gap-3 md:grid-cols-4"
-      >
+      <div aria-label="收款概况" className="ds-metrics ds-receivables">
         <Tile
           label="待收合计"
           value={moneyList(outstanding(all))}

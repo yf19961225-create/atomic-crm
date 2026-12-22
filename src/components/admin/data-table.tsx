@@ -454,6 +454,9 @@ function DataTableCell<
 
   return (
     <TableCell
+      data-column-label={
+        typeof props.label === "string" ? props.label : undefined
+      }
       className={cn(
         "py-1",
         className,

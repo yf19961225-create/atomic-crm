@@ -38,6 +38,11 @@ export function calendarEvents(
 ) {
   return events
     .filter((event) => {
+      if (
+        event.source_table === "romiku_website_inquiries" ||
+        event.event_type === "inquiry_follow_up"
+      )
+        return false;
       const day = event.due_at ? localDay(new Date(event.due_at)) : "";
       return (
         (!owner || event.owner_id === owner) &&

@@ -170,7 +170,7 @@ export function Customer360({
           {profile}
         </TabsContent>
         {tab !== "客户资料" && (
-          <div className="mt-4 flex items-center gap-3">
+          <div className="ds-pagination mt-4 flex items-center gap-3">
             <Button
               variant="outline"
               disabled={page === 0 || active.isFetching}

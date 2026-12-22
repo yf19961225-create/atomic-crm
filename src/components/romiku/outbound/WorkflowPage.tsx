@@ -163,7 +163,13 @@ function ContactCell({
     </td>
   );
 }
-export function WorkflowPage({ config }: { config: WorkflowConfig }) {
+export function WorkflowPage({
+  config,
+  viewSelector,
+}: {
+  config: WorkflowConfig;
+  viewSelector?: React.ReactNode;
+}) {
   const [params, setParams] = useSearchParams();
   const selected = params.get("record");
   const list = useListParams(
@@ -275,7 +281,10 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
   return (
     <section className="ds-page ds-workflow space-y-4">
       <div className="ds-page-heading flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-3xl font-semibold">{config.title}</h1>
+        <div className="flex items-center flex-wrap gap-4">
+          <h1 className="text-3xl font-semibold">{config.title}</h1>
+          {viewSelector}
+        </div>
         {config.createLabel && (
           <Button onClick={() => open("new")}>{config.createLabel}</Button>
         )}
@@ -284,7 +293,7 @@ export function WorkflowPage({ config }: { config: WorkflowConfig }) {
         {config.kind === "inquiry"
           ? "每条网站提交均独立保存，原始信息只读。"
           : config.kind === "outbound"
-            ? "调研和外贸开发与网站询盘、正式客户相互独立。"
+            ? "外贸开发记录与正式客户档案相互独立。"
             : "实际业务建立后，请手动创建客户档案。"}{" "}
         状态变更需手动操作。
       </p>
@@ -971,25 +980,27 @@ function RecordEditor({
   return (
     <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-4">
       {record && (
-        <Button asChild variant="outline">
-          <Link
-            to={`/quotes/new?source=${config.kind}&sourceId=${encodeURIComponent(record.id)}`}
-          >
-            {config.kind === "inquiry" ? "创建报价单" : "新建报价单"}
-          </Link>
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline">
+            <Link
+              to={`/quotes/new?source=${config.kind}&sourceId=${encodeURIComponent(record.id)}`}
+            >
+              {config.kind === "inquiry" ? "创建报价单" : "新建报价单"}
+            </Link>
+          </Button>
+          {config.kind === "outbound" && (
+            <RecordDelete
+              kind="outbound"
+              id={String(record.id)}
+              label={String(record.name)}
+              onDeleted={onDeleted}
+              disabled={busy}
+            />
+          )}
+        </div>
       )}
       {record && config.kind === "inquiry" && (
         <InquiryQuoteLinks inquiryId={String(record.id)} />
-      )}
-      {record && config.kind === "outbound" && (
-        <RecordDelete
-          kind="outbound"
-          id={String(record.id)}
-          label={String(record.name)}
-          onDeleted={onDeleted}
-          disabled={busy}
-        />
       )}
       <TabsList className="h-auto flex-wrap justify-start">
         <TabsTrigger value="档案">档案</TabsTrigger>
@@ -1061,13 +1072,6 @@ function RecordEditor({
           }
           resourceId={String(record.id)}
         />
-      )}
-      {record && config.kind === "customer" && (
-        <p className="text-sm">
-          <Link className="underline" to="/website-inquiries">
-            打开网站询盘以手动关联来源历史
-          </Link>
-        </p>
       )}
     </Tabs>
   );

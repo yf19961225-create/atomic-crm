@@ -74,7 +74,7 @@ export function PiSummaryBar({
   return (
     <div
       data-pi-summary
-      className="ds-surface sticky top-0 z-10 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto]"
+      className="ds-surface ds-document-banner sticky top-0 z-10 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto]"
     >
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-center gap-2.5">

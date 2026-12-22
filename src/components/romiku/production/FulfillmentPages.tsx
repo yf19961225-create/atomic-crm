@@ -35,12 +35,10 @@ import { fulfillmentConfig, type FulfillmentKind } from "./fulfillmentShared";
 import { PackingItemsGrid } from "../packing/PackingItemsGrid";
 import { PackingExportDetails } from "../packing/PackingExportDetails";
 import { normalizePackingExportModel } from "../packing/packingExportModel";
-import { renderPackingXlsx } from "../packing/packingXlsxRenderer";
 import { productionStatusChoices } from "../commercialLabels";
 import { InlineStatusSelect } from "../shared/InlineStatusSelect";
 import { PackingSummaryBar } from "../packing/PackingSummaryBar";
 import { normalizeProductionExportModel } from "./productionExportModel";
-import { renderProductionXlsx } from "./productionXlsxRenderer";
 import { hydrateProductionMarkingImages } from "../marking/markingAssets";
 import productionTemplateUrl from "@/assets/production-templates/ROMIKU生产单模板.xlsx?url";
 import packingTemplateUrl from "@/assets/packing-templates/ROMIKU_装箱单_模板.xlsx?url";
@@ -336,7 +334,7 @@ function FlatFulfillmentList({ kind }: { kind: FulfillmentKind }) {
         </table>
         {query.data?.length === 0 && <p className="p-6">未找到记录。</p>}
       </div>
-      <div className="flex gap-3">
+      <div className="ds-pagination flex gap-3">
         <Button
           disabled={page === 1}
           data-document-read-control
@@ -564,6 +562,7 @@ function FulfillmentEditor({
       const model = await hydrateProductionMarkingImages(
         normalizeProductionExportModel(saved.data, savedItems),
       );
+      const { renderProductionXlsx } = await import("./productionXlsxRenderer");
       const xlsx = await renderProductionXlsx(model, template);
       download(
         xlsx,
@@ -586,6 +585,9 @@ function FulfillmentEditor({
         return response.arrayBuffer();
       });
       const model = normalizePackingExportModel(record, items.data);
+      const { renderPackingXlsx } = await import(
+        "../packing/packingXlsxRenderer"
+      );
       const xlsx = await renderPackingXlsx(model, template);
       download(
         xlsx,

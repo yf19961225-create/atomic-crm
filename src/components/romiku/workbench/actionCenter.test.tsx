@@ -7,6 +7,7 @@ import { render } from "vitest-browser-react";
 import { CoreAdminContext, type AuthProvider } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";
 import { MemoryRouter, Route, Routes } from "react-router";
+import { workbenchTasks } from "./workbenchTasks";
 import { RomikuWorkbench } from "./RomikuWorkbench";
 import { romikuRoutes } from "../routes/RomikuRoutes";
 
@@ -32,6 +33,8 @@ const seed = () => ({
     { id: 1, user_id: "user-one", first_name: "Alice", last_name: "One" },
     { id: 2, user_id: "user-two", first_name: "Bob", last_name: "Two" },
   ],
+  romiku_status_history: [],
+  romiku_formal_customers: [],
   romiku_calendar: [
     event("WI-due", "inquiry_follow_up", "romiku_website_inquiries"),
     event(
@@ -113,6 +116,7 @@ const seed = () => ({
 });
 async function setup(path = "/") {
   const provider = fakeRestDataProvider(seed());
+  const reads = vi.spyOn(provider, "getList");
   const authProvider = {
     getIdentity: async () => ({ id: 1 }),
     checkAuth: async () => {},
@@ -130,9 +134,9 @@ async function setup(path = "/") {
       </CoreAdminContext>
     </MemoryRouter>,
   );
-  return { screen, provider };
+  return { screen, provider, reads };
 }
-it("uses snapshot counts, filters sources and keeps links to original records", async () => {
+it("keeps historical inquiries out of counts, filters and links while retaining original business links", async () => {
   const rows = [
     {
       id: "c",
@@ -184,7 +188,30 @@ it("uses snapshot counts, filters sources and keeps links to original records", 
       error: null,
     };
   });
-  const { screen } = await setup("/");
+  const { screen, provider, reads } = await setup("/");
+  await expect
+    .element(screen.getByRole("button", { name: "今天和逾期 3", exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("本月销售额", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("本月新增订单", { exact: true }))
+    .toBeVisible();
+  await expect
+    .element(screen.getByText("近 6 个月销售趋势", { exact: true }))
+    .toBeVisible();
+  for (const resource of ["romiku_order_totals", "romiku_status_history"]) {
+    const query = reads.mock.calls.find(([table]) => resource === table)?.[1];
+    expect(query?.meta?.columns).toContain("id");
+    expect(query?.meta?.columns).not.toContain("counterparty_snapshot");
+    expect(query?.pagination?.perPage).toBeGreaterThan(100);
+  }
+  expect(document.body.textContent).not.toContain("询盘");
+  expect(
+    (await provider.getOne("romiku_website_inquiries", { id: "WI-new" })).data
+      .id,
+  ).toBe("WI-new");
   await expect
     .element(screen.getByRole("button", { name: "待收款 1", exact: true }))
     .toBeVisible();
@@ -198,12 +225,16 @@ it("uses snapshot counts, filters sources and keeps links to original records", 
     .element(screen.getByRole("complementary", { name: "业务提醒" }))
     .toBeVisible();
   await screen.getByRole("button", { name: "查看全部", exact: true }).click();
+  await expect.element(screen.getByText("3 项待办")).toBeVisible();
+  expect(document.body.textContent).not.toContain("询盘");
+  expect(
+    document.querySelector('option[value="pending_screening"]'),
+  ).toBeNull();
+  expect(document.querySelector('a[href*="website-inquiries"]')).toBeNull();
   await screen
     .getByLabelText("来源类型", { exact: true })
-    .selectOptions("inquiry");
-  await expect
-    .element(screen.getByRole("link", { name: "WI-new", exact: true }))
-    .toHaveAttribute("href", "/website-inquiries?record=WI-new");
+    .selectOptions("quote");
+  await expect.element(screen.getByText("1 项待办")).toBeVisible();
   await expect
     .element(screen.getByRole("link", { name: "OUT-old", exact: true }))
     .not.toBeInTheDocument();
@@ -217,7 +248,9 @@ it("uses snapshot counts, filters sources and keeps links to original records", 
   const links = Array.from(document.querySelectorAll("article a")).map(
     (a) => a.textContent,
   );
-  expect(links.indexOf("O-deposit")).toBeLessThan(links.indexOf("WI-new"));
+  expect(links).not.toContain("WI-new");
+  expect(links.indexOf("O-deposit")).toBeLessThan(links.indexOf("OUT-old"));
+  expect(links).toContain("O-deposit");
 });
 
 it("shows date aggregation with owner and only-mine filters using auth UUID mapping", async () => {
@@ -226,6 +259,11 @@ it("shows date aggregation with owner and only-mine filters using auth UUID mapp
   await expect
     .element(screen.getByLabelText("负责人", { exact: true }))
     .toBeVisible();
+  expect(document.body.textContent).not.toContain("询盘");
+  expect(document.body.textContent).not.toContain("WI-due");
+  expect(
+    document.querySelector('option[value="romiku_website_inquiries"]'),
+  ).toBeNull();
   await screen.getByLabelText("仅看我的", { exact: true }).click();
   await screen.getByLabelText("仅看我的", { exact: true }).click();
   await screen
@@ -276,4 +314,21 @@ it("creates and completes manual tasks with one supported source without writing
           .completed_at,
     )
     .toBeTruthy();
+});
+
+it("fills a page even when the server returns an entire batch of retired tasks first", async () => {
+  const rows = Array.from({ length: 125 }, (_, i) =>
+    i < 100 ? { kind: "inquiry", id: i } : { kind: "order_delivery", id: i },
+  );
+  rpc.mockImplementation(async (_name, args) => ({
+    data: {
+      rows: rows.slice(args.p_offset, args.p_offset + args.p_limit),
+      total: rows.length,
+      counts: { collection: 0 },
+    },
+  }));
+  const feed = await workbenchTasks("all");
+  expect(feed.total).toBe(25);
+  expect(feed.rows[0].id).toBe(100);
+  expect(feed.rows[20].id).toBe(120);
 });

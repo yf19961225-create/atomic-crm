@@ -38,4 +38,7 @@ it("stages legacy list search until Enter or button and clears immediately", asy
     .toHaveTextContent("SUN5");
   await screen.getByRole("button", { name: "清空" }).click();
   await expect.element(screen.getByTestId("committed")).toBeEmptyDOMElement();
+  await expect
+    .element(screen.getByRole("button", { name: "清空" }))
+    .not.toBeInTheDocument();
 });

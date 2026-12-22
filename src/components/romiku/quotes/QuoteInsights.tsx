@@ -391,7 +391,7 @@ export function QuoteSummaryBar({
     | undefined;
   const currency = String(record.currency || "USD");
   return (
-    <div className="sticky top-0 z-10 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto]">
+    <div className="ds-document-banner sticky top-0 z-10 grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto]">
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-center gap-2.5">
           <h1 className="text-2xl font-semibold">{title}</h1>
@@ -435,7 +435,7 @@ export function QuoteSummaryBar({
   );
 }
 
-/** Inquiry → Quote → PI → Order. */
+/** Quote → PI → Order. */
 export function QuoteFlowChain({ record }: { record: RaRecord }) {
   const filter = { source_quote_id: record.id };
   const pagination = { page: 1, perPage: 1 };
@@ -468,14 +468,6 @@ export function QuoteFlowChain({ record }: { record: RaRecord }) {
       aria-label="单据流程"
       className="flex flex-wrap items-center gap-1 text-sm"
     >
-      {record.source_website_inquiry_id
-        ? step(
-            "✓ 询盘",
-            `/website-inquiries?record=${encodeURIComponent(record.source_website_inquiry_id)}`,
-            done,
-          )
-        : step("询盘（无）", null, todo)}
-      <span className="text-muted-foreground">→</span>
       <span
         aria-current="step"
         className={`${chip} border-primary bg-accent font-semibold text-primary`}

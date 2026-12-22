@@ -42,7 +42,7 @@ export function PackingSummaryBar({
   return (
     <div
       data-packing-summary
-      className="ds-surface grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto]"
+      className="ds-surface ds-document-banner grid gap-3 rounded-xl border bg-card p-4 md:grid-cols-[minmax(0,1fr)_auto]"
     >
       <div className="min-w-0 space-y-2">
         <div className="flex flex-wrap items-center gap-2.5">

@@ -33,9 +33,8 @@ it("shows saved WI/RFQ business numbers in both provenance directions", async ()
       </CoreAdminContext>
     </MemoryRouter>,
   );
-  await expect
-    .element(screen.getByRole("link", { name: "来源网站询盘：WI-0123" }))
-    .toHaveAttribute("href", "/website-inquiries?record=i1");
+  await expect.element(screen.getByText("历史来源 · WI-0123")).toBeVisible();
+  expect(document.querySelector('a[href*="website-inquiries"]')).toBeNull();
   await expect
     .element(screen.getByRole("link", { name: "RFQ001", exact: true }))
     .toHaveAttribute("href", "/quotes/q1");

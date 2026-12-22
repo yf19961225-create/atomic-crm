@@ -1,9 +1,13 @@
 import { useGetOne, type Identifier } from "ra-core";
 import { MarkingProfileEditor } from "./MarkingProfileEditor";
 export function OrderProductionInstructions({ id }: { id: Identifier }) {
-  const { data, error, isPending, refetch } = useGetOne("romiku_orders", {
-    id,
-  });
+  const { data, error, isPending, refetch } = useGetOne(
+    "romiku_orders",
+    {
+      id,
+    },
+    { refetchOnMount: false },
+  );
   if (isPending) return <p>正在加载订单生产默认值…</p>;
   if (error || !data)
     return (

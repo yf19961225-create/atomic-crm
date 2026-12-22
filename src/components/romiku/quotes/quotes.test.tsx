@@ -6,7 +6,8 @@ import { withAtomicDocuments } from "../commercial/tests/withAtomicDocuments";
 const fakeRestDataProvider = (
   ...args: Parameters<typeof rawFakeRestDataProvider>
 ) => withAtomicDocuments(rawFakeRestDataProvider(...args));
-import { MemoryRouter, Routes } from "react-router";
+import { orderInquiryItems } from "../inquiries/inquirySavedItems";
+import { MemoryRouter, Route, Routes } from "react-router";
 import { page, userEvent } from "vitest/browser";
 import { romikuRoutes } from "../routes/RomikuRoutes";
 import { hasAppDraft } from "../updates/drafts";
@@ -15,7 +16,12 @@ import "@/index.css";
 const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
 afterEach(() => vi.unstubAllGlobals());
 vi.mock("@/components/atomic-crm/providers/supabase/supabase", () => ({
-  getSupabaseClient: () => ({ rpc }),
+  getSupabaseClient: () => ({
+    rpc,
+    from: () => ({
+      select: () => ({ or: async () => ({ data: [], error: null }) }),
+    }),
+  }),
 }));
 const list = {
   pagination: { page: 1, perPage: 100 },
@@ -104,30 +110,34 @@ const setup = async (
   const screen = await render(
     <MemoryRouter initialEntries={[path]}>
       <CoreAdminContext dataProvider={provider}>
-        <Routes>{romikuRoutes}</Routes>
+        <Routes>
+          <Route path="/" element={<h1>工作台</h1>} />
+          {romikuRoutes}
+        </Routes>
       </CoreAdminContext>
     </MemoryRouter>,
   );
   return { screen, provider };
 };
 
-it("opens inquiry selection without creating a Quote, then confirms only the selected originals", async () => {
-  const { screen } = await setup("/website-inquiries?record=in");
-  await screen.getByRole("link", { name: "创建报价单" }).click();
-  await expect
-    .element(screen.getByRole("heading", { name: "确认询盘产品项" }))
-    .toBeVisible();
-  expect(rpc).not.toHaveBeenCalled();
-  await screen.getByLabelText("包含 B").click();
-  await screen.getByRole("button", { name: "确认并创建报价单" }).click();
-  await expect
-    .element(screen.getByRole("heading", { name: "Q-001" }))
-    .toBeVisible();
-  expect(rpc).toHaveBeenCalledWith("romiku_quote_from_inquiry", {
-    inquiry_id: "in",
-    selected_item_ids: ["i1"],
-  });
-});
+it.each([
+  "/website-inquiries?record=in",
+  "/romiku_website_inquiries",
+  "/romiku_website_inquiries/in/show",
+])(
+  "returns legacy bookmark %s to the dashboard without changing the source",
+  async (path) => {
+    const { screen, provider } = await setup(path);
+    await expect
+      .element(screen.getByRole("heading", { name: "工作台" }))
+      .toBeVisible();
+    expect(rpc).not.toHaveBeenCalled();
+    expect(
+      (await provider.getOne("romiku_website_inquiries", { id: "in" })).data
+        .raw_payload,
+    ).toEqual({ original: true });
+  },
+);
 
 it("edits and removes Quote snapshots while leaving inquiry and customer archives untouched", async () => {
   const { screen, provider } = await setup("/quotes/q");
@@ -791,28 +801,37 @@ it("stages edits until Save, restores them on Cancel, and guards leaving with ch
   confirm.mockRestore();
 });
 
-it("confirms Inquiry items in saved position order rather than UUID order", async () => {
-  const { screen } = await setup("/quotes/new?source=inquiry&sourceId=in", {
-    inquiryItems: [
-      { id: "a", inquiry_id: "in", position: 2, sku: "SECOND", quantity: 600 },
-      { id: "z", inquiry_id: "in", position: 1, sku: "FIRST", quantity: 120 },
-    ],
-  });
+it("ignores legacy quote source parameters and keeps the saved item order", async () => {
+  const { screen, provider } = await setup(
+    "/quotes/new?source=inquiry&sourceId=in",
+    {
+      inquiryItems: [
+        {
+          id: "a",
+          inquiry_id: "in",
+          position: 2,
+          sku: "SECOND",
+          quantity: 600,
+        },
+        { id: "z", inquiry_id: "in", position: 1, sku: "FIRST", quantity: 120 },
+      ],
+    },
+  );
   await expect
-    .element(screen.getByRole("heading", { name: "确认询盘产品项" }))
+    .element(screen.getByRole("heading", { name: "新建报价单" }))
     .toBeVisible();
-  expect(
-    Array.from(document.querySelectorAll('input[type="checkbox"]')).map(
-      (input) => input.getAttribute("aria-label"),
-    ),
-  ).toEqual(["包含 FIRST", "包含 SECOND"]);
-  await screen.getByRole("button", { name: "确认并创建报价单" }).click();
-  await expect
-    .poll(() => rpc.mock.calls)
-    .toContainEqual([
-      "romiku_quote_from_inquiry",
-      { inquiry_id: "in", selected_item_ids: ["z", "a"] },
-    ]);
+  const selector = document.querySelector<HTMLSelectElement>("form select")!;
+  expect(selector.value).toBe("direct");
+  expect(Array.from(selector.options, (o) => o.value)).toEqual([
+    "direct",
+    "outbound",
+    "customer",
+  ]);
+  expect(document.body.textContent).not.toContain("询盘");
+  expect(rpc).not.toHaveBeenCalled();
+  const items = (await provider.getList("romiku_website_inquiry_items", list))
+    .data;
+  expect(orderInquiryItems(items).map((row) => row.id)).toEqual(["z", "a"]);
 });
 
 it("exports an edited website Quote contact without changing its company or source Inquiry", async () => {
@@ -948,3 +967,71 @@ it("tracks name-only drafts and clears them on cancel without touching brand", a
 });
 
 beforeEach(() => sessionStorage.clear());
+
+function pasteCodes(target: Element, skus: string) {
+  const clipboard = new DataTransfer();
+  clipboard.setData("text/plain", skus);
+  target.dispatchEvent(
+    new ClipboardEvent("paste", { clipboardData: clipboard, bubbles: true }),
+  );
+}
+it("queues paste batches without overwriting a newer price or packing edit", async () => {
+  let release!: () => void;
+  const pause = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  vi.stubGlobal("fetch", async () => {
+    await pause;
+    return Response.json({ result: [] });
+  });
+  const { screen, provider } = await setup("/quotes/q", {
+    items: [{ ...defaultQuoteItems[0], position: 1 }],
+  });
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+  const box = screen.getByLabelText("搜索 SKU 或产品").last();
+  pasteCodes(box.element(), "B\nC");
+  pasteCodes(box.element(), "D\nE");
+  const save = screen.getByRole("button", { name: "保存", exact: true });
+  await expect.element(save).toBeDisabled();
+  await screen.getByLabelText("Qty/Ctn").first().fill("26");
+  await screen.getByLabelText("单价", { exact: true }).first().fill("91.45");
+  release();
+  await expect.element(save).toBeEnabled();
+  await save.click();
+  await expect
+    .poll(async () =>
+      (await provider.getList("romiku_quote_items", list)).data
+        .sort((a, b) => Number(a.position) - Number(b.position))
+        .map((x) => x.sku),
+    )
+    .toEqual(["A", "B", "C", "D", "E"]);
+  const original = (await provider.getOne("romiku_quote_items", { id: "qi" }))
+    .data;
+  expect(Number(original.unit_price)).toBe(91.45);
+  expect(Number(original.packing_snapshot.qty_per_carton)).toBe(26);
+});
+it("lets a failed batch retry without inserting incomplete or duplicate lines", async () => {
+  let failed = true;
+  vi.stubGlobal("fetch", async () =>
+    failed
+      ? new Response(null, { status: 503 })
+      : Response.json({ result: [] }),
+  );
+  const { screen } = await setup("/quotes/q", { items: [] });
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+  pasteCodes(
+    screen.getByLabelText("搜索 SKU 或产品").first().element(),
+    "B\nC",
+  );
+  const retry = screen.getByRole("button", { name: "重试本批" });
+  await expect.element(retry).toBeVisible();
+  expect(
+    screen.getByLabelText("单价", { exact: true }).elements(),
+  ).toHaveLength(0);
+  failed = false;
+  await retry.click();
+  await expect.element(screen.getByText(/已添加 2 行/)).toBeVisible();
+  expect(
+    screen.getByLabelText("单价", { exact: true }).elements(),
+  ).toHaveLength(2);
+});

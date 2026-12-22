@@ -39,7 +39,7 @@ export function OwnerFilter({
 }) {
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <label>
+      <label className="inline-flex items-center gap-2">
         负责人{" "}
         <select
           aria-label="负责人"

@@ -1,3 +1,4 @@
+import { ChevronRight } from "lucide-react";
 import { ProductionSupplierSelect } from "./ProductionSupplierSelect";
 import { ProductionDueControls } from "../workbench/ProductionDueControls";
 import { safeRollbackEnabled } from "../workbench/rollbackPolicy";
@@ -187,7 +188,7 @@ export function ProductionOrderGroups() {
             <div>
               <Button
                 variant="ghost"
-                className="h-auto px-1"
+                className="ds-expand-order"
                 aria-expanded={expandedIds.includes(group.id)}
                 aria-label={`${expandedIds.includes(group.id) ? "收起" : "展开"} ${group.document_number}`}
                 onClick={() =>
@@ -199,7 +200,7 @@ export function ProductionOrderGroups() {
                   })
                 }
               >
-                {expandedIds.includes(group.id) ? "▾" : "▸"}
+                <ChevronRight aria-hidden size={16} />
               </Button>
               <Link
                 className="font-semibold underline"
@@ -207,9 +208,11 @@ export function ProductionOrderGroups() {
               >
                 {documentTitle(group)}
               </Link>
-              <p className="text-sm text-muted-foreground">
-                订单编号：{group.document_number}
-              </p>
+              {documentTitle(group) !== group.document_number && (
+                <p className="text-sm text-muted-foreground">
+                  订单编号：{group.document_number}
+                </p>
+              )}
               <p className="mt-1">{group.customer_name}</p>
             </div>
             <div className="text-sm">
@@ -268,7 +271,7 @@ export function ProductionOrderGroups() {
           )}
         </article>
       ))}
-      <div className="flex items-center gap-3">
+      <div className="ds-pagination flex items-center gap-3">
         <Button
           disabled={page === 1 || query.isFetching}
           onClick={() => setPage(page - 1)}
@@ -363,8 +366,17 @@ function ProductionChildren({
       key={row.id}
     >
       <span>{checkbox(row)}</span>
-      <Link className="underline" to={`/production/${row.id}`}>
-        {row.document_number || "未编号生产单"}
+      <Link className="min-w-0 break-words" to={`/production/${row.id}`}>
+        {row.name?.trim() && (
+          <span className="block font-semibold underline">{row.name}</span>
+        )}
+        <span
+          className={
+            row.name?.trim() ? "text-muted-foreground text-xs" : "underline"
+          }
+        >
+          {row.document_number || "未编号生产单"}
+        </span>
         {search.trim() &&
           [
             row.document_number,

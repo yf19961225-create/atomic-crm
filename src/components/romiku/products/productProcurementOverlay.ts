@@ -68,6 +68,7 @@ export const unavailableOverlay = (products: SanityCatalogProduct[]) =>
 export const loadProductProcurementOverlay = async (
   products: SanityCatalogProduct[],
   client: OverlayClient,
+  { includeCosts = true }: { includeCosts?: boolean } = {},
 ) => {
   const ids = products.map((product) => product.id);
   const skus = products.flatMap((product) =>
@@ -77,8 +78,12 @@ export const loadProductProcurementOverlay = async (
     client.getExtensions(ids, skus),
     client.getSuppliers(ids, skus),
   ]);
-  const activeSuppliers = suppliers.filter((supplier) => supplier.active !== false);
-  const costs = await client.getCosts(activeSuppliers.map((supplier) => supplier.id));
+  const activeSuppliers = suppliers.filter(
+    (supplier) => supplier.active !== false,
+  );
+  const costs = includeCosts
+    ? await client.getCosts(activeSuppliers.map((supplier) => supplier.id))
+    : [];
   const result = new Map<string, ProductOverlay>();
   for (const product of products) {
     const extension = extensions.find(

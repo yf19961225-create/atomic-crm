@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { useState } from "react";
 import { editableSignature } from "../updates/editableSnapshot";
 import { useAppDraft } from "../updates/drafts";
@@ -68,7 +69,7 @@ function ItemDetails({
     <div
       role="dialog"
       aria-label="产品行详情"
-      className="fixed inset-0 z-30 bg-black/30 p-6"
+      className="ds-item-dialog fixed inset-0 z-30 overflow-y-auto bg-black/30 p-4"
       onClick={onClose}
     >
       <form
@@ -165,16 +166,12 @@ function ItemDetails({
             defaultValue={String(item.notes ?? "")}
           />
         </label>
-        <button type="submit" className="rounded border px-3 py-1">
-          保存详情
-        </button>
-        <button
-          type="button"
-          className="rounded border px-3 py-1"
-          onClick={onClose}
-        >
-          取消
-        </button>
+        <div className="flex justify-end gap-2 border-t pt-4">
+          <Button type="button" variant="outline" onClick={onClose}>
+            取消
+          </Button>
+          <Button type="submit">保存详情</Button>
+        </div>
       </form>
     </div>
   );

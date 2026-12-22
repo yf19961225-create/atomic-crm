@@ -1,3 +1,10 @@
+import { MoreHorizontal, Trash2 } from "lucide-react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRecordContext } from "ra-core";
@@ -52,25 +59,41 @@ export function SupplierDeleteButton() {
 
   return (
     <>
-      <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        aria-label={`删除供应商 ${record.name}`}
-        onClick={() => {
-          setFailure("");
-          setOpen(true);
-        }}
-      >
-        删除供应商
-      </Button>
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={`更多操作 ${record.name}`}
+            onClick={(event) => event.stopPropagation()}
+          >
+            <MoreHorizontal className="size-4" />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          align="end"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <DropdownMenuItem
+            variant="destructive"
+            onSelect={() => {
+              setFailure("");
+              setOpen(true);
+            }}
+          >
+            <Trash2 className="size-4" />
+            删除供应商
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
       <Dialog
         open={open}
         onOpenChange={(value) => {
           if (!inFlight.current) setOpen(value);
         }}
       >
-        <DialogContent>
+        <DialogContent onClick={(event) => event.stopPropagation()}>
           <DialogHeader>
             <DialogTitle>删除供应商 {record.name}？</DialogTitle>
             <DialogDescription>

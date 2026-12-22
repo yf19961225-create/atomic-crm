@@ -12,30 +12,26 @@ const products = Array.from({ length: 50 }, (_, index) => ({
 describe("procurement overlay", () => {
   it("reads each overlay resource once for the current page, not once per product", async () => {
     const client = {
-      getExtensions: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            id: "e",
-            sanity_product_id: "sanity-0",
-            sku: "SKU-0",
-            internal_notes: "note",
-          },
-        ]),
-      getSuppliers: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            id: "ps",
-            sanity_product_id: "sanity-0",
-            sku: "SKU-0",
-            supplier_id: "s",
-            supplier_name: "供应商",
-            preferred: true,
-            moq: 10,
-            lead_days: 7,
-          },
-        ]),
+      getExtensions: vi.fn().mockResolvedValue([
+        {
+          id: "e",
+          sanity_product_id: "sanity-0",
+          sku: "SKU-0",
+          internal_notes: "note",
+        },
+      ]),
+      getSuppliers: vi.fn().mockResolvedValue([
+        {
+          id: "ps",
+          sanity_product_id: "sanity-0",
+          sku: "SKU-0",
+          supplier_id: "s",
+          supplier_name: "供应商",
+          preferred: true,
+          moq: 10,
+          lead_days: 7,
+        },
+      ]),
       getCosts: vi
         .fn()
         .mockResolvedValue([
@@ -64,10 +60,26 @@ describe("procurement overlay", () => {
   it("excludes inactive historical relations from the active catalog summary", async () => {
     const client = {
       getExtensions: vi.fn().mockResolvedValue([]),
-      getSuppliers: vi.fn().mockResolvedValue([{ id: "old", sanity_product_id: "sanity-0", sku: "SKU-0", supplier_id: "s-old", supplier_name: "旧供应商", preferred: false, active: false, qty_per_carton: 99 }]),
+      getSuppliers: vi
+        .fn()
+        .mockResolvedValue([
+          {
+            id: "old",
+            sanity_product_id: "sanity-0",
+            sku: "SKU-0",
+            supplier_id: "s-old",
+            supplier_name: "旧供应商",
+            preferred: false,
+            active: false,
+            qty_per_carton: 99,
+          },
+        ]),
       getCosts: vi.fn().mockResolvedValue([]),
     };
-    const overlay = await loadProductProcurementOverlay(products.slice(0, 1), client);
+    const overlay = await loadProductProcurementOverlay(
+      products.slice(0, 1),
+      client,
+    );
     expect(overlay.get("sanity-0")).toMatchObject({ supplierCount: 0 });
     expect(overlay.get("sanity-0")?.preferredSupplier).toBeUndefined();
   });
@@ -92,18 +104,16 @@ describe("procurement overlay", () => {
           length_cm: 30,
         },
       ]),
-      getSuppliers: vi
-        .fn()
-        .mockResolvedValue([
-          {
-            id: "s1",
-            sanity_product_id: "sanity-1",
-            sku: "SKU-1",
-            supplier_id: "supplier",
-            preferred: true,
-            qty_per_carton: 20,
-          },
-        ]),
+      getSuppliers: vi.fn().mockResolvedValue([
+        {
+          id: "s1",
+          sanity_product_id: "sanity-1",
+          sku: "SKU-1",
+          supplier_id: "supplier",
+          preferred: true,
+          qty_per_carton: 20,
+        },
+      ]),
       getCosts: vi.fn().mockResolvedValue([]),
     };
     const overlay = await loadProductProcurementOverlay(
@@ -123,5 +133,31 @@ describe("procurement overlay", () => {
       qtyPerCarton: 20,
       lengthCm: 30,
     });
+  });
+});
+
+it("can load packing and supplier information without depending on reference costs", async () => {
+  const result = await loadProductProcurementOverlay(
+    products.slice(0, 1),
+    {
+      getExtensions: async () => [],
+      getSuppliers: async () => [
+        {
+          id: "ps1",
+          supplier_id: "s",
+          sku: "SKU-0",
+          preferred: true,
+          qty_per_carton: 24,
+        },
+      ],
+      getCosts: async () => {
+        throw new Error("Reference cost view offline");
+      },
+    },
+    { includeCosts: false },
+  );
+  expect(result.get("sanity-0")).toMatchObject({
+    supplierCount: 1,
+    qtyPerCarton: 24,
   });
 });

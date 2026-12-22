@@ -485,3 +485,41 @@ it("saves a manual Production Order number without changing its source Order", a
     (await provider.getOne("romiku_orders", { id: "o" })).data.document_number,
   ).toBe("SO-001");
 });
+
+it("shows the production name on first save and restores it on edit without changing the number", async () => {
+  const { screen, provider } = await setup("/production/new?order=o");
+  await screen.getByLabelText("选择 A", { exact: true }).click();
+  await screen
+    .getByRole("button", { name: "下一步：编辑整张生产单", exact: true })
+    .click();
+  await screen.getByText("生产单详情", { exact: true }).click();
+  expect(screen.getByLabelText("单据编号", { exact: true }).query()).toBeNull();
+  await screen
+    .getByLabelText("生产名称", { exact: true })
+    .fill("工厂甲-12月第一批");
+  await screen.getByText("生产单详情", { exact: true }).click();
+  await screen.getByRole("button", { name: "保存", exact: true }).click();
+  await expect
+    .element(screen.getByRole("button", { name: "编辑", exact: true }))
+    .toBeVisible();
+  const saved = (
+    await readRelated(provider, "romiku_production_orders", {})
+  )[0];
+  expect(saved).toMatchObject({
+    document_number: "SO-001-P01",
+    name: "工厂甲-12月第一批",
+  });
+  await expect
+    .poll(() => document.querySelector("h1")?.textContent)
+    .toContain("工厂甲-12月第一批");
+  expect(document.body.innerText).toContain("SO-001-P01");
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+  await screen.getByText("生产单详情", { exact: true }).click();
+  await expect
+    .element(screen.getByLabelText("生产名称", { exact: true }))
+    .toHaveValue("工厂甲-12月第一批");
+
+  await expect
+    .element(screen.getByLabelText("单据编号", { exact: true }))
+    .toHaveValue("SO-001-P01");
+});

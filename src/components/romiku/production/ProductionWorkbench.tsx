@@ -95,6 +95,7 @@ export function ProductionWorkbench({
   exporting?: boolean;
 }) {
   const inFlight = useRef(false);
+  const nameInput = useRef<HTMLInputElement>(null);
   const committed = useRef(false);
   const provider = useDataProvider(),
     cache = useQueryClient(),
@@ -210,6 +211,13 @@ export function ProductionWorkbench({
   }
   async function save() {
     if (inFlight.current) return;
+    // Capture the visible value before disabling the form, including a just-committed IME edit.
+    const name = nameInput.current?.value;
+    const submitted =
+      name !== undefined && name !== (draft.name ?? "")
+        ? { ...draft, name }
+        : draft;
+    if (submitted !== draft) setDraft(submitted);
     inFlight.current = true;
     setBusy(true);
     setFailure("");
@@ -235,7 +243,7 @@ export function ProductionWorkbench({
           );
       }
       const result = await saveProductionWorkspace(
-        { ...draft, marking_snapshot: profile },
+        { ...submitted, marking_snapshot: profile },
         lines,
         isNew ? { order_updated_at: order.updated_at } : base,
         isNew,
@@ -250,7 +258,7 @@ export function ProductionWorkbench({
         return;
       }
       committed.current = true;
-      setBaseline(productionDraftSnapshot(draft, lines));
+      setBaseline(productionDraftSnapshot(submitted, lines));
       onCommitted?.();
       setEditing(false);
       setEditingInstructions(false);
@@ -276,7 +284,7 @@ export function ProductionWorkbench({
     <InstructionUploadContext.Provider
       value={(active) => setUploads((n) => Math.max(0, n + (active ? 1 : -1)))}
     >
-      <section className="min-w-0 space-y-5">
+      <section className="ds-production-editor min-w-0 space-y-5">
         <ProductionNavigationGuard
           active={dirty}
           busy={disabled}
@@ -293,11 +301,12 @@ export function ProductionWorkbench({
                 {order.document_number || "订单编号未填写"}
               </Link>
             </p>
-            <h1 className="text-3xl font-semibold">
+            <h1 className="break-words text-3xl font-semibold">
               ↳{" "}
               {isNew
                 ? "新建生产单"
-                : productionSuffix(
+                : record.name?.trim() ||
+                  productionSuffix(
                     record.document_number,
                     order.document_number,
                   )}
@@ -372,7 +381,7 @@ export function ProductionWorkbench({
                 </Button>
               )}
               <details>
-                <summary>⋯ 更多</summary>
+                <summary className="ds-more">⋯ 更多</summary>
                 <Button
                   variant="ghost"
                   onClick={() => {
@@ -496,16 +505,20 @@ export function ProductionWorkbench({
                           )[k]
                         }
                         <input
+                          ref={k === "name" ? nameInput : undefined}
                           className="block w-full rounded border p-2"
                           aria-label={
                             k === "document_number"
                               ? "单据编号"
-                              : `生产详情 ${k}`
+                              : k === "name"
+                                ? "生产名称"
+                                : `生产详情 ${k}`
                           }
                           value={draft[k] || ""}
-                          onChange={(e) =>
-                            setDraft((d) => ({ ...d, [k]: e.target.value }))
-                          }
+                          onChange={(e) => {
+                            const value = e.currentTarget.value;
+                            setDraft((d) => ({ ...d, [k]: value }));
+                          }}
                         />
                       </label>
                     ))}
@@ -776,7 +789,7 @@ export function ProductionWorkbench({
                       </td>
                       <td className="p-3">
                         <details key={editing ? "edit" : "view"}>
-                          <summary>⋯ 更多</summary>
+                          <summary className="ds-more">⋯ 更多</summary>
                           <Button
                             className="h-auto w-full whitespace-normal break-all p-1"
                             variant="outline"

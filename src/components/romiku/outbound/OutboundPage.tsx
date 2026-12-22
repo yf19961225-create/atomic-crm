@@ -1,3 +1,4 @@
+import { List, Columns3 } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { OutboundBoard } from "./OutboundBoard.tsx";
@@ -126,6 +127,7 @@ export function OutboundPage() {
         variant={board ? "outline" : "default"}
         onClick={() => toggle(false)}
       >
+        <List aria-hidden />
         列表
       </Button>
       <Button
@@ -134,22 +136,19 @@ export function OutboundPage() {
         variant={board ? "default" : "outline"}
         onClick={() => toggle(true)}
       >
+        <Columns3 aria-hidden />
         看板
       </Button>
     </div>
   );
-  if (!board)
-    return (
-      <div className="space-y-3">
-        {switcher}
-        <WorkflowPage config={config} />
-      </div>
-    );
+  if (!board) return <WorkflowPage config={config} viewSelector={switcher} />;
   return (
     <section className="ds-page space-y-4">
       <div className="ds-page-heading flex flex-wrap items-center justify-between gap-2">
-        <h1 className="text-3xl font-semibold">外贸开发</h1>
-        {switcher}
+        <div className="flex items-center flex-wrap gap-4">
+          <h1 className="text-3xl font-semibold">外贸开发</h1>
+          {switcher}
+        </div>
       </div>
       <OutboundBoard />
     </section>

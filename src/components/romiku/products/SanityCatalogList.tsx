@@ -61,6 +61,7 @@ export const SanityCatalogList = ({
   const [overlay, setOverlay] = useState<Map<string, ProductOverlay>>(
     new Map(),
   );
+  const [overlayPending, setOverlayPending] = useState(false);
   const [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
     [searchInput, setSearchInput] = useState(""),
@@ -69,6 +70,7 @@ export const SanityCatalogList = ({
   const [selectedProduct, setSelectedProduct] =
     useState<SanityCatalogProduct | null>(null);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
+  const displayedPage = useRef(0);
   const loadedPageKey = useRef<string | null>(null);
   const [pageCursors, setPageCursors] = useState<Array<CatalogFilter["after"]>>(
     [undefined],
@@ -78,28 +80,38 @@ export const SanityCatalogList = ({
   const [bulkOpen, setBulkOpen] = useState(false);
   const [supplierOptions, setSupplierOptions] = useState<SupplierOption[]>([]);
   const [bulkError, setBulkError] = useState("");
+  const [imagesPending, setImagesPending] = useState(false);
   const [images, setImages] = useState<Map<string, string>>(new Map()),
     [imagePreview, setImagePreview] = useState<string | null>(null);
   useEffect(() => {
     let cancelled = false;
+    const controller = new AbortController();
     setLoading(true);
     setError(false);
     source
-      .getPage({
-        search: committedSearch,
-        includeUnpublished: false,
-        after: pageCursors[pageIndex],
-      })
+      .getPage(
+        {
+          search: committedSearch,
+          includeUnpublished: false,
+          after: pageCursors[pageIndex],
+        },
+        controller.signal,
+      )
       .then(async (page) => {
         if (cancelled) return;
-        const [nextImages, nextOverlay] = await Promise.all([
-          imageLoader(page.products).catch(() => new Map<string, string>()),
-          overlayLoader(
-            page.products,
-            createSupabaseProcurementOverlayClient(),
-          ).catch(() => unavailableOverlay(page.products)),
-        ]);
+        const thumbnails = imageLoader(page.products).catch(
+          () => new Map<string, string>(),
+        );
+        const procurement = page.products.length
+          ? overlayLoader(
+              page.products,
+              createSupabaseProcurementOverlayClient(),
+              { includeCosts: false },
+            ).catch(() => unavailableOverlay(page.products))
+          : Promise.resolve(new Map<string, ProductOverlay>());
         if (!cancelled) {
+          // Keep enriching visible rows until a newer page has actually replaced them.
+          const version = ++displayedPage.current;
           const pageKey = page.products
             .map((product) => product.id)
             .join("\u0000");
@@ -113,9 +125,25 @@ export const SanityCatalogList = ({
           loadedPageKey.current = pageKey;
           setProducts(page.products);
           setNextCursor(page.nextCursor);
-          setImages(nextImages);
-          setOverlay(nextOverlay);
+          setImages(new Map());
+          setImagesPending(true);
+          void thumbnails.then((nextImages) => {
+            if (version === displayedPage.current) {
+              setImages(nextImages);
+              setImagesPending(false);
+            }
+          });
+          setOverlay(new Map());
+          setOverlayPending(true);
           setLoading(false);
+          const nextOverlay = await procurement;
+          if (version !== displayedPage.current) return;
+          // A drawer save may already have refreshed a row on this page.
+          setOverlay(
+            (current) =>
+              new Map<string, ProductOverlay>([...nextOverlay, ...current]),
+          );
+          setOverlayPending(false);
         }
       })
       .catch(() => {
@@ -126,6 +154,7 @@ export const SanityCatalogList = ({
       });
     return () => {
       cancelled = true;
+      controller.abort();
     };
   }, [
     committedSearch,
@@ -148,6 +177,7 @@ export const SanityCatalogList = ({
     const next = await overlayLoader(
       [product],
       createSupabaseProcurementOverlayClient(),
+      { includeCosts: false },
     );
     setOverlay((current) => {
       const updated = new Map(current);
@@ -159,7 +189,12 @@ export const SanityCatalogList = ({
   const display = (
     item: ProductOverlay | undefined,
     value: string | number | undefined,
-  ) => (item?.unavailable ? "暂时无法加载" : (value ?? "—"));
+  ) =>
+    overlayPending && !item
+      ? "…"
+      : item?.unavailable
+        ? "暂时无法加载"
+        : (value ?? "—");
   const selectedProducts = products.filter((product) =>
     selectedIds.has(product.id),
   );
@@ -180,48 +215,51 @@ export const SanityCatalogList = ({
   };
   return (
     <div className="ds-catalog ds-table-scroll w-full min-w-0 overflow-x-auto">
-      <SearchInput
-        label="搜索产品"
-        value={searchInput}
-        onChange={setSearchInput}
-        onSubmit={(value) => {
-          setSelectedIds(new Set());
-          setBulkOpen(false);
-          setPageCursors([undefined]);
-          setPageIndex(0);
-          setCommittedSearch(value);
-          setRefreshVersion((current) => current + 1);
-        }}
-        onClear={() => {
-          setSelectedIds(new Set());
-          setBulkOpen(false);
-          setPageCursors([undefined]);
-          setPageIndex(0);
-          setSearchInput("");
-          setCommittedSearch("");
-          setRefreshVersion((current) => current + 1);
-        }}
-        busy={loading}
-      />
-      {selectedIds.size > 0 && (
-        <div
-          role="toolbar"
-          aria-label="批量产品操作"
-          className="flex items-center gap-3 py-2"
-        >
-          <span>已选择 {selectedIds.size} 个产品</span>
-          <Button type="button" onClick={() => void openBulk()}>
-            批量设置供应商
-          </Button>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => setSelectedIds(new Set())}
+      <div className="ds-catalog-tools">
+        <SearchInput
+          label="搜索产品"
+          placeholder="搜索产品货号或名称"
+          value={searchInput}
+          onChange={setSearchInput}
+          onSubmit={(value) => {
+            setSelectedIds(new Set());
+            setBulkOpen(false);
+            setPageCursors([undefined]);
+            setPageIndex(0);
+            setCommittedSearch(value);
+            setRefreshVersion((current) => current + 1);
+          }}
+          onClear={() => {
+            setSelectedIds(new Set());
+            setBulkOpen(false);
+            setPageCursors([undefined]);
+            setPageIndex(0);
+            setSearchInput("");
+            setCommittedSearch("");
+            setRefreshVersion((current) => current + 1);
+          }}
+          busy={loading}
+        />
+        {selectedIds.size > 0 && (
+          <div
+            role="toolbar"
+            aria-label="批量产品操作"
+            className="flex items-center gap-3 py-2"
           >
-            清除选择
-          </Button>
-        </div>
-      )}
+            <span>已选择 {selectedIds.size} 个产品</span>
+            <Button type="button" onClick={() => void openBulk()}>
+              批量设置供应商
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setSelectedIds(new Set())}
+            >
+              清除选择
+            </Button>
+          </div>
+        )}
+      </div>
       {bulkError && <p role="alert">{bulkError}</p>}
       {loading && <p role="status">正在加载产品目录…</p>}
       {error && (
@@ -262,7 +300,7 @@ export const SanityCatalogList = ({
                       }
                       onChange={(event) => selectPage(event.target.checked)}
                     />
-                    {column.label}
+                    <span className="sr-only">{column.label}</span>
                   </label>
                 ) : (
                   column.label
@@ -293,6 +331,7 @@ export const SanityCatalogList = ({
               : undefined;
             return (
               <tr
+                data-selected={selectedIds.has(product.id)}
                 className="cursor-pointer border-t hover:bg-muted/50"
                 key={product.id}
                 onClick={() => setSelectedProduct(product)}
@@ -318,10 +357,11 @@ export const SanityCatalogList = ({
                 <td className="p-2">
                   <ProductCandidateImage
                     sku={product.sku ?? ""}
-                    candidates={imageCandidates}
+                    pending={imagesPending}
+                    candidates={imagesPending ? [] : imageCandidates}
                     websiteUrl={images.get(product.id)}
                     alt={`${product.sku || "产品"} 图片`}
-                    sizeClassName="h-10 w-10"
+                    sizeClassName="ds-product-thumb h-12 w-12"
                     onSelect={setImagePreview}
                   />
                 </td>
@@ -360,9 +400,11 @@ export const SanityCatalogList = ({
                       setSelectedProduct(product);
                     }}
                   >
-                    {display(item, supplier)} · 编辑采购信息
+                    {display(item, supplier)}{" "}
+                    <span className="block text-xs text-primary">
+                      编辑采购信息 <span aria-hidden>↗</span>
+                    </span>
                   </button>
-                  <span className="sr-only">编辑采购信息</span>
                 </td>
                 <td className="truncate p-2">
                   {display(item, item?.internalNotes || undefined)}
@@ -373,7 +415,7 @@ export const SanityCatalogList = ({
         </tbody>
       </table>
       {!products.length && !loading && !error && <p>没有找到匹配产品。</p>}
-      <div className="flex gap-2 py-3">
+      <div className="ds-catalog-pages flex gap-2 py-3">
         <Button
           type="button"
           variant="outline"

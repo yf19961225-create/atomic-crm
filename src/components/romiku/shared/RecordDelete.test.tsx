@@ -173,7 +173,10 @@ it("returns to the previous page when its last record is deleted", async () => {
     return { data: { ok: true }, error: null };
   });
   await screen.getByRole("button", { name: "下一页" }).click();
-  await screen.getByRole("button", { name: "更多操作 DELETE-1" }).click();
+  // While the page changes, DELETE-10 through DELETE-19 also match a prefix.
+  await screen
+    .getByRole("button", { name: "更多操作 DELETE-1", exact: true })
+    .click();
   await screen.getByRole("menuitem", { name: "删除", exact: true }).click();
   await screen.getByRole("button", { name: "确认删除", exact: true }).click();
   await expect

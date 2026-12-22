@@ -1,3 +1,6 @@
+import leftProduct from "../branding/SG726-A.png";
+import centerProduct from "../branding/SG726.png";
+import rightProduct from "../branding/SG728-DC.png";
 import { Link } from "react-router";
 import { CreateButton } from "@/components/admin/create-button";
 import { DataTable } from "@/components/admin/data-table";
@@ -68,25 +71,31 @@ export const ProductLibrary = () => (
     aria-labelledby="product-library-heading"
     className="ds-page ds-product-library space-y-4"
   >
-    <div>
-      <h1
-        id="product-library-heading"
-        className="text-3xl font-semibold tracking-tight"
-      >
-        产品库
-      </h1>
-      <p className="text-muted-foreground">
-        产品目录随官网正式发布自动更新。内部备注、供应商和采购信息在 CRM
-        中管理。
-      </p>
-    </div>
-    <Tabs defaultValue="catalog">
-      <TabsList>
-        <TabsTrigger value="catalog">产品目录</TabsTrigger>
-        <TabsTrigger value="extensions">扩展信息</TabsTrigger>
-        <TabsTrigger value="suppliers">产品供应商</TabsTrigger>
-        <TabsTrigger value="costs">参考成本</TabsTrigger>
-      </TabsList>
+    <Tabs defaultValue="catalog" className="gap-4">
+      <div className="ds-product-hero">
+        <div className="ds-product-art" aria-hidden="true">
+          <img src={leftProduct} alt="" />
+          <img src={centerProduct} alt="" />
+          <img src={rightProduct} alt="" />
+        </div>
+        <h1
+          id="product-library-heading"
+          className="text-3xl font-semibold tracking-tight"
+        >
+          产品库
+        </h1>
+        <p className="text-muted-foreground">
+          产品目录随官网正式发布自动更新。内部备注、供应商和采购信息在 CRM
+          中管理。
+        </p>
+
+        <TabsList>
+          <TabsTrigger value="catalog">产品目录</TabsTrigger>
+          <TabsTrigger value="extensions">扩展信息</TabsTrigger>
+          <TabsTrigger value="suppliers">产品供应商</TabsTrigger>
+          <TabsTrigger value="costs">参考成本</TabsTrigger>
+        </TabsList>
+      </div>
       <TabsContent value="catalog">
         <SanityCatalogList />
       </TabsContent>

@@ -131,7 +131,13 @@ export function OrderProductionPanel({ order }: { order: RaRecord }) {
               .map((p) => (
                 <li key={p.id}>
                   ↳{" "}
-                  <Link className="underline" to={`/production/${p.id}`}>
+                  <Link
+                    className="break-words underline"
+                    to={`/production/${p.id}`}
+                  >
+                    {p.name?.trim() && (
+                      <span className="font-semibold">{p.name} · </span>
+                    )}
                     {productionSuffix(p.document_number, order.document_number)}
                   </Link>{" "}
                   · {productionStatusLabel(p.status)}

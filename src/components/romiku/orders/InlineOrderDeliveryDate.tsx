@@ -132,7 +132,7 @@ export function InlineOrderDeliveryDate({ record }: { record: RaRecord }) {
         <button
           type="button"
           aria-label={`交期 ${label}`}
-          className="hover:bg-accent -mx-1 rounded-md px-1 py-0.5 text-left"
+          className="ds-delivery-trigger hover:bg-accent -mx-1 rounded-md px-1 py-0.5 text-left"
         >
           <OrderDeliveryBadge record={record} />
         </button>

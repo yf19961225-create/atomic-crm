@@ -167,3 +167,23 @@ it.each([
     vi.unstubAllGlobals();
   }
 });
+
+it("returns only unambiguous exact matches for a catalog batch", async () => {
+  const { catalogBatch } = await import("./storefrontCatalog");
+  const snapshot = indexSnapshot(
+    data(["AA", "aa", "AA-1", "B", "C"].map(item)),
+  );
+  expect(
+    catalogBatch(snapshot, ["aa", "aa1", "b", "b", "missing"]).map(
+      (x) => x.sku,
+    ),
+  ).toEqual(["B"]);
+});
+it("rejects invalid catalog batch parameters before any upstream call", async () => {
+  for (const q of [
+    "?sku=",
+    "?sku=X&search=Y",
+    "?" + Array(51).fill("sku=X").join("&"),
+  ])
+    expect((await endpoint.fetch(request(q))).status).toBe(400);
+});

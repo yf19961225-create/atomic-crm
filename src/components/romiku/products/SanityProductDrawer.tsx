@@ -1,3 +1,5 @@
+import { SupplierPicker } from "./SupplierPicker";
+import { SupplierRelationRow } from "./SupplierRelationRow";
 import { RomikuDatePicker } from "../shared/RomikuDatePicker";
 import { useAppDraft } from "../updates/drafts";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -297,6 +299,9 @@ const ProductDrawerSession = ({
     await refreshOverlay(product);
     await loadInternal(preferredSupplierId);
   };
+  const linkedIds = new Set(suppliers.map((supplier) => supplier.supplier_id));
+  const addingSupplier =
+    !!supplierForm.supplier_id && !linkedIds.has(supplierForm.supplier_id);
   const saveNotes = async () => {
     setMessage("");
     try {
@@ -494,52 +499,54 @@ const ProductDrawerSession = ({
           className="mx-4 space-y-3 rounded-xl border p-4"
           aria-label="产品详情"
         >
-          <ProductCandidateImage
-            sku={product.sku ?? ""}
-            candidates={
-              imageCandidates ?? (resolvedImageUrl ? [resolvedImageUrl] : [])
-            }
-            websiteUrl={websiteImageUrl}
-            alt={`${product.sku ?? "未命名"} 产品图片`}
-            sizeClassName="h-32 w-32"
-            emptyLabel="暂无产品图片"
-          />
-          {(product.images?.length ?? 0) > 1 || product.colors?.length ? (
-            <div className="flex flex-wrap gap-2" aria-label="产品相册和颜色">
-              {[
-                ...(product.images ?? []).map(({ url }, i) => ({
-                  url,
-                  label: "主图 " + (i + 1),
-                })),
-                ...(product.colors ?? []).map(({ name, image }, i) => ({
-                  url: image.url,
-                  label: productText(name) || "颜色 " + (i + 1),
-                })),
-              ].map(
-                ({ url, label }, i) =>
-                  url && (
-                    <a
-                      key={i}
-                      href={url}
-                      target="_blank"
-                      rel="noreferrer"
-                      title={label}
-                      className="block max-w-20 text-center text-xs"
-                    >
-                      <img
-                        alt={label}
-                        src={url}
-                        loading="lazy"
-                        width={64}
-                        height={64}
-                        className="mx-auto size-16 rounded border object-contain"
-                      />
-                      <span className="block truncate">{label}</span>
-                    </a>
-                  ),
-              )}
-            </div>
-          ) : null}
+          <div className="ds-product-gallery">
+            <ProductCandidateImage
+              sku={product.sku ?? ""}
+              candidates={
+                imageCandidates ?? (resolvedImageUrl ? [resolvedImageUrl] : [])
+              }
+              websiteUrl={websiteImageUrl}
+              alt={`${product.sku ?? "未命名"} 产品图片`}
+              sizeClassName="ds-gallery-image h-32 w-32"
+              emptyLabel="暂无产品图片"
+            />
+            {(product.images?.length ?? 0) > 1 || product.colors?.length ? (
+              <div className="flex flex-wrap gap-2" aria-label="产品相册和颜色">
+                {[
+                  ...(product.images ?? []).map(({ url }, i) => ({
+                    url,
+                    label: "主图 " + (i + 1),
+                  })),
+                  ...(product.colors ?? []).map(({ name, image }, i) => ({
+                    url: image.url,
+                    label: productText(name) || "颜色 " + (i + 1),
+                  })),
+                ].map(
+                  ({ url, label }, i) =>
+                    url && (
+                      <a
+                        key={i}
+                        href={url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={label}
+                        className="block max-w-20 text-center text-xs"
+                      >
+                        <img
+                          alt={label}
+                          src={url}
+                          loading="lazy"
+                          width={64}
+                          height={64}
+                          className="mx-auto size-16 rounded border object-contain"
+                        />
+                        <span className="block truncate">{label}</span>
+                      </a>
+                    ),
+                )}
+              </div>
+            ) : null}
+          </div>{" "}
           <dl className="grid grid-cols-2 gap-2 text-sm">
             <dt>货号</dt>
             <dd>{product.sku ?? "—"}</dd>
@@ -598,9 +605,11 @@ const ProductDrawerSession = ({
               value={notes}
               onChange={(event) => setNotes(event.target.value)}
             />
-            <Button type="button" onClick={saveNotes}>
-              保存备注
-            </Button>
+            {notesDirty && (
+              <Button type="button" onClick={saveNotes}>
+                保存备注
+              </Button>
+            )}
           </div>
           <form
             aria-label="产品装箱信息"
@@ -612,7 +621,7 @@ const ProductDrawerSession = ({
           >
             <h3 className="font-medium">产品装箱信息</h3>
             <p className="text-sm text-muted-foreground">
-              产品默认装箱数据，不需要供应商。
+              未单独设置供应商箱规时，使用以下数据。
             </p>
             <div className="grid grid-cols-2 gap-2">
               {(
@@ -642,88 +651,50 @@ const ProductDrawerSession = ({
                 </label>
               ))}
             </div>
-            <div className="flex gap-2">
-              <Button type="submit">保存装箱信息</Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => {
-                  setPackingForm(packingBaseline);
-                  setPackingInvalid(false);
-                }}
-              >
-                取消/恢复
-              </Button>
-            </div>
+            {packingDirty && (
+              <div className="flex gap-2">
+                <Button type="submit">保存装箱信息</Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    setPackingForm(packingBaseline);
+                    setPackingInvalid(false);
+                  }}
+                >
+                  恢复原值
+                </Button>
+              </div>
+            )}
           </form>
           <div className="space-y-2">
             <h3 className="font-medium">供应商采购信息</h3>
-            <p className="text-sm text-muted-foreground">
-              供应商货号、起订量、交期等信息按供应商独立维护。已有供应商箱规保留为可选覆盖值。
-            </p>
             {suppliers.some((supplier) => supplier.active !== false) ? (
               <ul>
                 {suppliers
                   .filter((supplier) => supplier.active !== false)
                   .map((supplier) => (
-                    <li key={supplier.id} className="space-y-2 border-b py-2">
-                      <span>
-                        {supplier.supplier_name ?? supplier.supplier_id}
-                        {supplier.preferred ? "（首选供应商）" : ""} ·
-                        供应商覆盖值（可选）：每箱数量{" "}
-                        {supplier.qty_per_carton ?? "—"} · 箱规{" "}
-                        {supplier.length_cm != null &&
-                        supplier.width_cm != null &&
-                        supplier.height_cm != null
-                          ? `${supplier.length_cm} × ${supplier.width_cm} × ${supplier.height_cm} cm`
-                          : "—"}{" "}
-                        · 重量 {supplier.carton_weight_kg ?? "—"} kg ·
-                        供应商货号 {supplier.supplier_item_number ?? "—"} ·
-                        起订量 {supplier.moq ?? "—"} · 交期{" "}
-                        {supplier.lead_days ?? "—"} 天
-                      </span>
-                      <div className="flex flex-wrap gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setSelectedSupplier(supplier);
-                            setEditingSupplier(supplier);
-                            setEditForm(supplierFormFrom(supplier));
-                            setEditBaseline(supplierFormFrom(supplier));
-                            setReplacingSupplier(null);
-                          }}
-                        >
-                          编辑采购信息
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          onClick={() => {
-                            setReplacingSupplier(supplier);
-                            setReplacementSupplierId("");
-                            setReplacementPreferred(
-                              Boolean(supplier.preferred),
-                            );
-                            setEditingSupplier(null);
-                          }}
-                        >
-                          更换供应商
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          onClick={() => void removeSupplier(supplier)}
-                        >
-                          删除关联
-                        </Button>
-                      </div>
-                    </li>
+                    <SupplierRelationRow
+                      key={supplier.id}
+                      supplier={supplier}
+                      onEdit={() => {
+                        setSelectedSupplier(supplier);
+                        setEditingSupplier(supplier);
+                        setEditForm(supplierFormFrom(supplier));
+                        setEditBaseline(supplierFormFrom(supplier));
+                        setReplacingSupplier(null);
+                      }}
+                      onReplace={() => {
+                        setReplacingSupplier(supplier);
+                        setReplacementSupplierId("");
+                        setReplacementPreferred(Boolean(supplier.preferred));
+                        setEditingSupplier(null);
+                      }}
+                      onRemove={() => void removeSupplier(supplier)}
+                    />
                   ))}
               </ul>
-            ) : (
-              <p>—</p>
-            )}
+            ) : null}
             {suppliers.some((supplier) => supplier.active === false) && (
               <div aria-label="已停用供应商关联">
                 <h4 className="font-medium">已停用的历史关联</h4>
@@ -744,7 +715,7 @@ const ProductDrawerSession = ({
             {editingSupplier && (
               <form
                 aria-label="编辑采购信息"
-                className="space-y-2 rounded border p-3"
+                className="ds-supplier-form"
                 onSubmit={saveEditedSupplier}
               >
                 <p>
@@ -824,7 +795,7 @@ const ProductDrawerSession = ({
               <div
                 role="group"
                 aria-label="更换供应商"
-                className="space-y-2 rounded border p-3"
+                className="ds-supplier-form"
               >
                 <p>
                   原供应商：
@@ -832,27 +803,18 @@ const ProductDrawerSession = ({
                     replacingSupplier.supplier_id}
                   。原关联及成本历史会保留为停用状态。
                 </p>
-                <label className="block space-y-1">
+                <div className="ds-supplier-field">
                   <span>目标供应商</span>
-                  <select
-                    aria-label="目标供应商"
+                  <SupplierPicker
+                    label="目标供应商"
+                    placeholder="选择目标供应商"
                     value={replacementSupplierId}
-                    onChange={(event) =>
-                      setReplacementSupplierId(event.target.value)
-                    }
-                  >
-                    <option value="">选择目标供应商</option>
-                    {supplierOptions
-                      .filter(
-                        (option) => option.id !== replacingSupplier.supplier_id,
-                      )
-                      .map((option) => (
-                        <option key={option.id} value={option.id}>
-                          {option.name}
-                        </option>
-                      ))}
-                  </select>
-                </label>
+                    onChange={setReplacementSupplierId}
+                    options={supplierOptions.filter(
+                      (option) => option.id !== replacingSupplier.supplier_id,
+                    )}
+                  />
+                </div>
                 <label className="flex gap-2">
                   <input
                     type="checkbox"
@@ -885,108 +847,80 @@ const ProductDrawerSession = ({
               </div>
             )}
             <form
-              ref={costFormRef}
+              className="ds-supplier-form"
               onInput={(event) =>
                 setSupplierInvalid(hasInvalidNumericInput(event.currentTarget))
               }
               onSubmit={submitSupplier}
-              className="space-y-2"
             >
-              <h4 className="font-medium">新增供应商关联</h4>
-              <label className="block space-y-1">
-                <span>供应商</span>
-                <select
-                  aria-label="供应商"
+              <div className="ds-supplier-field">
+                <h4 className="font-medium">关联供应商</h4>
+                <SupplierPicker
+                  label="供应商"
                   name="supplier_id"
+                  placeholder="选择供应商"
+                  options={supplierOptions}
                   value={supplierForm.supplier_id}
-                  onChange={(event) => {
+                  linked={linkedIds}
+                  onChange={(id) => {
                     setSupplierInvalid(false);
-                    const nextSupplier = suppliers.find(
-                      (supplier) => supplier.supplier_id === event.target.value,
+                    setSelectedSupplier(
+                      suppliers.find((s) => s.supplier_id === id) ?? null,
                     );
-                    setSelectedSupplier(nextSupplier ?? null);
-                    const nextForm = {
-                      ...emptySupplierForm(),
-                      supplier_id: event.target.value,
-                    };
-                    setSupplierForm(nextForm);
-                    setSupplierBaseline(nextForm);
+                    const next = { ...emptySupplierForm(), supplier_id: id };
+                    setSupplierForm(next);
+                    setSupplierBaseline(next);
                   }}
-                >
-                  <option value="">选择供应商</option>
-                  {supplierOptions.map((supplier) => (
-                    <option key={supplier.id} value={supplier.id}>
-                      {supplier.name}
-                    </option>
+                />
+              </div>
+              {addingSupplier && (
+                <>
+                  {(
+                    [
+                      ["supplier_item_number", "供应商货号"],
+                      ["moq", "供应商起订量"],
+                      ["lead_days", "交期"],
+                    ] as const
+                  ).map(([name, label]) => (
+                    <label className="block space-y-1" key={name}>
+                      <span>{label}</span>
+                      <Input
+                        name={name}
+                        type={
+                          name === "supplier_item_number" ? "text" : "number"
+                        }
+                        value={supplierForm[name]}
+                        onChange={(event) =>
+                          setSupplierForm((current) => ({
+                            ...current,
+                            [name]: event.target.value,
+                          }))
+                        }
+                      />
+                    </label>
                   ))}
-                </select>
-              </label>
-              {[
-                [
-                  "supplier_item_number",
-                  "供应商货号",
-                  selectedSupplier?.supplier_item_number ?? "",
-                ],
-                ["moq", "供应商起订量", selectedSupplier?.moq ?? ""],
-                ["lead_days", "交期", selectedSupplier?.lead_days ?? ""],
-              ].map(([name, label]) => (
-                <label className="block space-y-1" key={name}>
-                  <span>{label}</span>
-                  <Input
-                    name={String(name)}
-                    type={name === "supplier_item_number" ? "text" : "number"}
-                    disabled={
-                      !supplierForm.supplier_id ||
-                      suppliers.some(
-                        (supplier) =>
-                          supplier.supplier_id === supplierForm.supplier_id,
-                      )
-                    }
-                    value={
-                      supplierForm[name as keyof typeof supplierForm] as string
-                    }
-                    onChange={(event) => {
-                      setSupplierForm((current) => ({
-                        ...current,
-                        [name]: event.target.value,
-                      }));
-                    }}
-                  />
-                </label>
-              ))}
-              <label className="flex items-center gap-2">
-                <input
-                  name="preferred"
-                  type="checkbox"
-                  disabled={
-                    !supplierForm.supplier_id ||
-                    suppliers.some(
-                      (supplier) =>
-                        supplier.supplier_id === supplierForm.supplier_id,
-                    )
-                  }
-                  checked={supplierForm.preferred}
-                  onChange={(event) => {
-                    setSupplierForm((current) => ({
-                      ...current,
-                      preferred: event.target.checked,
-                    }));
-                  }}
-                />{" "}
-                首选供应商
-              </label>
-              <Button
-                type="submit"
-                disabled={
-                  !supplierForm.supplier_id ||
-                  suppliers.some(
-                    (supplier) =>
-                      supplier.supplier_id === supplierForm.supplier_id,
-                  )
-                }
-              >
-                新增并保存供应商关联
-              </Button>
+                  <label className="flex items-center gap-2">
+                    <input
+                      name="preferred"
+                      type="checkbox"
+                      checked={supplierForm.preferred}
+                      onChange={(event) =>
+                        setSupplierForm((current) => ({
+                          ...current,
+                          preferred: event.target.checked,
+                        }))
+                      }
+                    />
+                    首选供应商
+                  </label>
+                  <Button type="submit">保存关联</Button>
+                </>
+              )}
+              {supplierForm.supplier_id && !addingSupplier && (
+                <p className="text-xs text-muted-foreground">
+                  该供应商已有关联，可在下方记录参考成本。
+                </p>
+              )}
             </form>
           </div>
           <div className="space-y-2">
@@ -1020,9 +954,7 @@ const ProductDrawerSession = ({
                     ))}
                 </tbody>
               </table>
-            ) : (
-              <p>—</p>
-            )}
+            ) : null}
             <form
               ref={costFormRef}
               onInput={(event) =>
@@ -1035,40 +967,56 @@ const ProductDrawerSession = ({
                 setCostDate(null);
               }}
               onSubmit={submitCost}
-              className="space-y-2"
+              className="ds-cost-form"
             >
               <p>
                 {selectedSupplier
                   ? `当前供应商：${selectedSupplier.supplier_name ?? selectedSupplier.supplier_id}`
-                  : "选择上方供应商后，可编辑并新增参考成本。"}
+                  : addingSupplier
+                    ? "保存供应商关联后，即可新增参考成本。"
+                    : "选择已关联的供应商后，即可新增参考成本。"}
               </p>
-              <Input
-                name="cost"
-                type="number"
-                step="0.01"
-                placeholder="参考成本"
-              />
-              <Input name="currency" defaultValue="USD" placeholder="币种" />
-              <RomikuDatePicker
-                name="effective_date"
-                label="成本生效日期"
-                value={costDate}
-                required
-                onChange={(value) => {
-                  setCostDate(value);
-                  if (costFormRef.current)
-                    setCostDirty(
-                      costSnapshot(costFormRef.current, value ?? "") !==
-                        emptyCostSnapshot,
-                    );
-                }}
-              />
-              <Input
-                name="source_type"
-                defaultValue="手动"
-                placeholder="来源类型"
-              />
-              <Button type="submit">新增参考成本</Button>
+              <label>
+                参考成本
+                <Input
+                  name="cost"
+                  type="number"
+                  step="0.01"
+                  placeholder="参考成本"
+                />
+              </label>
+              <label>
+                币种
+                <Input name="currency" defaultValue="USD" placeholder="币种" />
+              </label>
+              <div>
+                <span>生效日期</span>
+                <RomikuDatePicker
+                  name="effective_date"
+                  label="成本生效日期"
+                  value={costDate}
+                  required
+                  onChange={(value) => {
+                    setCostDate(value);
+                    if (costFormRef.current)
+                      setCostDirty(
+                        costSnapshot(costFormRef.current, value ?? "") !==
+                          emptyCostSnapshot,
+                      );
+                  }}
+                />
+              </div>
+              <label>
+                来源
+                <Input
+                  name="source_type"
+                  defaultValue="手动"
+                  placeholder="来源类型"
+                />
+              </label>
+              {costDirty && selectedSupplier && (
+                <Button type="submit">新增参考成本</Button>
+              )}
             </form>
           </div>
           {message && <p role="status">{message}</p>}

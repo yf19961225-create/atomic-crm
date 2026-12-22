@@ -1,3 +1,8 @@
+import {
+  useDocumentBackLink,
+  useDocumentListPosition,
+} from "../commercial/useDocumentListPosition";
+import { QuoteInquirySource } from "../inquiries/InquiryQuoteLinks";
 import { ProductLanguageSelector } from "../commercial/ProductLanguageSelector";
 import { documentLanguage } from "../commercial/productLanguage";
 import { AtomicSaveRecovery } from "../commercial/AtomicSaveRecovery";
@@ -27,7 +32,7 @@ import { formatMoney } from "../shared/displayFormat";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { useDataProvider, useGetList, useGetOne, type RaRecord } from "ra-core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
@@ -39,7 +44,6 @@ import { errorMessage } from "../outbound/RelatedRecords";
 import { CommercialLineItemsTable } from "../commercial/CommercialLineItemsTable";
 import { DepositBalanceSummary } from "../commercial/DepositBalanceSummary";
 import {
-  documentSnapshotQuery,
   useDocumentPrefetch,
   useParallelDocumentSnapshot,
 } from "../commercial/documentPrefetch";
@@ -76,8 +80,6 @@ import {
   withOrderExportSnapshot,
 } from "./orderExportSnapshot";
 import { normalizePiExportModel } from "./piExportModel";
-import { renderOrderXlsx } from "./orderXlsxRenderer";
-import { renderPiXlsx } from "./piXlsxRenderer";
 import orderTemplateUrl from "@/assets/order-templates/ROMIKU_订单_模板.xlsx?url";
 import piTemplateUrl from "@/assets/pi-templates/ROMIKU_PI_模板.xlsx?url";
 
@@ -90,31 +92,39 @@ function download(data: BlobPart, type: string, name: string) {
   setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
-function DocumentSources({ record }: { record: RaRecord }) {
+function DocumentSources({
+  record,
+  detail = false,
+}: {
+  record: RaRecord;
+  detail?: boolean;
+}) {
   const links = [
     [record.source_quote_id, "/quotes/", "报价单"],
     [record.source_pi_id, "/pi/", "PI"],
-    [
-      record.source_website_inquiry_id,
-      "/website-inquiries?record=",
-      "网站询盘",
-    ],
     [record.outbound_company_id, "/outbound-development?record=", "主动开发"],
     [record.formal_customer_id, "/formal-customers?record=", "正式客户"],
   ].filter(([id]) => id);
   return (
-    <div className="flex gap-3 text-sm">
-      {links.length ? (
-        links.map(([id, path, label]) => (
-          <Link
-            key={label}
-            className="underline"
-            to={`${path}${encodeURIComponent(id)}`}
-          >
-            {label}
-          </Link>
-        ))
-      ) : (
+    <div className="flex flex-wrap gap-3 text-sm">
+      {record.source_website_inquiry_id &&
+        (detail ? (
+          <QuoteInquirySource
+            inquiryId={String(record.source_website_inquiry_id)}
+          />
+        ) : (
+          <span className="text-muted-foreground">历史来源</span>
+        ))}
+      {links.map(([id, path, label]) => (
+        <Link
+          key={label}
+          className="underline"
+          to={`${path}${encodeURIComponent(id)}`}
+        >
+          {label}
+        </Link>
+      ))}
+      {!links.length && !record.source_website_inquiry_id && (
         <span>直接创建</span>
       )}
     </div>
@@ -186,6 +196,7 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
     : ordinary.isFetching;
   const error = searchResult.active ? searchResult.error : ordinary.error;
   const refetch = searchResult.active ? searchResult.refetch : ordinary.refetch;
+  const listPosition = useDocumentListPosition(!isPending && !!data.length);
   const selection = usePageSelection(
     data,
     JSON.stringify([kind, page, committedSearch, status, showArchived]),
@@ -326,6 +337,7 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
                   <Link
                     className="underline"
                     to={`${config.path}/${record.id}`}
+                    {...listPosition}
                     onPointerEnter={() => prefetch(record.id)}
                     onFocus={() => prefetch(record.id)}
                   >
@@ -407,7 +419,7 @@ export function DocumentList({ kind }: { kind: DocumentKind }) {
           <p className="p-6 text-center">未找到{config.plural}。</p>
         )}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="ds-pagination flex items-center gap-3">
         <Button
           variant="outline"
           disabled={page === 1}
@@ -565,7 +577,7 @@ export function DocumentCreate({ kind }: { kind: DocumentKind }) {
 export function DocumentDetail({ kind }: { kind: DocumentKind }) {
   const { id = "" } = useParams(),
     config = documentConfig[kind];
-  useParallelDocumentSnapshot(kind, id);
+  const snapshot = useParallelDocumentSnapshot(kind, id);
   const { data, isPending, isSuccess, isFetching, error, refetch } = useGetOne(
     config.resource,
     {
@@ -587,6 +599,7 @@ export function DocumentDetail({ kind }: { kind: DocumentKind }) {
       key={`${kind}:${id}`}
       kind={kind}
       record={data}
+      snapshot={snapshot}
       onSaved={refetch}
       headerReady={isSuccess && !isFetching && !error}
       headerError={!!error}
@@ -650,12 +663,14 @@ const termsFields: Field[] = [
 function DocumentEditor({
   kind,
   record: initialRecord,
+  snapshot,
   onSaved,
   headerReady,
   headerError,
 }: {
   kind: DocumentKind;
   record: RaRecord;
+  snapshot: ReturnType<typeof useParallelDocumentSnapshot>;
   onSaved: () => Promise<unknown>;
   headerReady: boolean;
   headerError: boolean;
@@ -669,9 +684,6 @@ function DocumentEditor({
     [message, setMessage] = useState(""),
     [failed, setFailed] = useState(false);
   const [missingCodeRows, setMissingCodeRows] = useState<number[]>([]);
-  const snapshot = useQuery({
-    ...documentSnapshotQuery(provider, kind, String(initialRecord.id)),
-  });
   const record = (snapshot.data?.header ?? initialRecord) as RaRecord;
   const items = {
     ...snapshot,
@@ -706,6 +718,7 @@ function DocumentEditor({
       const template = await fetch(orderTemplateUrl).then((response) =>
         response.arrayBuffer(),
       );
+      const { renderOrderXlsx } = await import("./orderXlsxRenderer");
       const xlsx = await renderOrderXlsx(model, template);
       download(
         xlsx,
@@ -729,6 +742,7 @@ function DocumentEditor({
       const template = await fetch(piTemplateUrl).then((response) =>
         response.arrayBuffer(),
       );
+      const { renderPiXlsx } = await import("./piXlsxRenderer");
       const xlsx = await renderPiXlsx(model, template);
       download(
         xlsx,
@@ -745,10 +759,10 @@ function DocumentEditor({
   const [recoveredSave, setRecoveredSave] = useState<DocumentSnapshot | null>(
     null,
   );
-  const draftSignature = JSON.stringify([session.values, session.items]);
+  const draftSignature = () => JSON.stringify([session.values, session.items]);
   async function save() {
-    if (savePending.current || recoveredSave) return;
-    submittedDraft.current ??= draftSignature;
+    if (savePending.current || recoveredSave || session.pasting) return;
+    submittedDraft.current ??= draftSignature();
     savePending.current = true;
     setBusy(true);
     setMessage("");
@@ -764,7 +778,9 @@ function DocumentEditor({
       cache.setQueryData(["document-snapshot", kind, record.id], result);
       session.commit(result.header, result.items as CommercialItem[]);
       submittedDraft.current = null;
-      await Promise.allSettled([onSaved(), cache.invalidateQueries()]);
+      // The RPC returned the committed header and lines. Refresh active views
+      // (including the header) once, without blocking feedback on unrelated reads.
+      void cache.invalidateQueries();
       setMessage(`${config.label}已保存。`);
     } catch (cause) {
       setFailed(true);
@@ -834,7 +850,7 @@ function DocumentEditor({
         <div className="flex gap-2">
           <Button
             type="button"
-            disabled={busy || !!recoveredSave}
+            disabled={busy || session.pasting || !!recoveredSave}
             onClick={() => void save()}
           >
             保存
@@ -842,7 +858,7 @@ function DocumentEditor({
           <Button
             type="button"
             variant="outline"
-            disabled={busy}
+            disabled={busy || session.pasting}
             onClick={session.cancel}
           >
             取消
@@ -864,10 +880,11 @@ function DocumentEditor({
       disabled={busy || session.editing}
     />
   );
+  const back = useDocumentBackLink(config.path);
   const backLink = (
     <Link
       className="underline"
-      to={config.path}
+      {...back}
       onClick={(event) => {
         if (confirmDiscard()) return;
         event.preventDefault();
@@ -975,6 +992,8 @@ function DocumentEditor({
       onChanged={items.refetch}
       editable={session.editing}
       onItemsChange={session.setItems}
+      onPasteBusy={session.setPasting}
+      onAppendLines={session.appendLines}
       onBlankRowsDirtyChange={session.setBlankRowsDirty}
       orderCustomerCodeVisible={
         kind === "order" &&
@@ -1032,7 +1051,7 @@ function DocumentEditor({
                   ["document-snapshot", kind, record.id],
                   result,
                 );
-                if (submittedDraft.current === draftSignature) {
+                if (submittedDraft.current === draftSignature()) {
                   session.commit(
                     result.header,
                     result.items as CommercialItem[],
@@ -1168,7 +1187,7 @@ function DocumentEditor({
             </TabsContent>
           ))}
           <TabsContent forceMount value="history" className={pane}>
-            <DocumentSources record={record} />
+            <DocumentSources record={record} detail />
             <StatusHistoryPanel
               resourceType={kind}
               resourceId={String(record.id)}
@@ -1246,7 +1265,7 @@ function DocumentEditor({
           <p className="text-muted-foreground text-sm">
             修改仅应用于此{config.label}的快照；来源单据保留原始值。
           </p>
-          <DocumentSources record={record} />
+          <DocumentSources record={record} detail />
           <StatusHistoryPanel
             resourceType={kind}
             resourceId={String(record.id)}

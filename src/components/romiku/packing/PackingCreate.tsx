@@ -124,27 +124,29 @@ export function PackingCreate() {
       <p>可从订单分配产品，也可直接建立独立装箱单。</p>
       <form onSubmit={create}>
         <fieldset disabled={busy || recovering} className="space-y-4">
-          <label className="flex items-center gap-2">
-            <input
-              disabled={Boolean(pendingIntent.current)}
-              checked={creationMode === "order"}
-              name="packing-create-mode"
-              type="radio"
-              onChange={() => setCreationMode("order")}
-            />
-            从 Order 创建
-          </label>
-          <label className="flex items-center gap-2">
-            <input
-              aria-label="直接创建 / 不关联订单"
-              disabled={Boolean(pendingIntent.current)}
-              checked={creationMode === "independent"}
-              name="packing-create-mode"
-              type="radio"
-              onChange={() => setCreationMode("independent")}
-            />
-            直接创建 / 不关联订单
-          </label>
+          <div className="ds-mode-options">
+            <label className="flex items-center gap-2">
+              <input
+                disabled={Boolean(pendingIntent.current)}
+                checked={creationMode === "order"}
+                name="packing-create-mode"
+                type="radio"
+                onChange={() => setCreationMode("order")}
+              />
+              从 Order 创建
+            </label>
+            <label className="flex items-center gap-2">
+              <input
+                aria-label="直接创建 / 不关联订单"
+                disabled={Boolean(pendingIntent.current)}
+                checked={creationMode === "independent"}
+                name="packing-create-mode"
+                type="radio"
+                onChange={() => setCreationMode("independent")}
+              />
+              直接创建 / 不关联订单
+            </label>
+          </div>
           {creationMode === "order" && (
             <OrderSelect
               value={orderId}

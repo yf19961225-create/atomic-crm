@@ -275,7 +275,10 @@ export function PackingItemsGrid({
     <section className="ds-packing-lines space-y-3">
       <div className="flex items-center justify-between">
         <h2 className="text-xl font-semibold">装箱产品项</h2>
-        <div className="flex gap-2">
+        <div
+          className="ds-packing-actions flex gap-2"
+          data-idle={!dirty && !saving}
+        >
           <Button
             type="button"
             variant="outline"

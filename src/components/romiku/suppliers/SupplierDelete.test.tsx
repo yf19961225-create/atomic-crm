@@ -32,7 +32,8 @@ async function setup() {
 it("requires confirmation before deleting and refreshes the list after RPC success", async () => {
   const { screen, provider } = await setup();
   await expect.element(screen.getByText("QA 供应商")).toBeVisible();
-  await screen.getByRole("button", { name: "删除供应商 QA 供应商" }).click();
+  await screen.getByRole("button", { name: "更多操作 QA 供应商" }).click();
+  await screen.getByRole("menuitem", { name: "删除供应商" }).click();
   await expect.element(screen.getByRole("dialog")).toBeVisible();
   expect(rpc).not.toHaveBeenCalled();
   await screen.getByRole("button", { name: "取消" }).click();
@@ -42,7 +43,8 @@ it("requires confirmation before deleting and refreshes the list after RPC succe
       await provider.delete("romiku_suppliers", { id: "supplier-1" });
     return { data: { ok: true }, error: null };
   });
-  await screen.getByRole("button", { name: "删除供应商 QA 供应商" }).click();
+  await screen.getByRole("button", { name: "更多操作 QA 供应商" }).click();
+  await screen.getByRole("menuitem", { name: "删除供应商" }).click();
   await screen.getByRole("button", { name: "确认删除" }).click();
   expect(rpc).toHaveBeenCalledWith("romiku_delete_supplier", {
     record_id: "supplier-1",
@@ -66,7 +68,8 @@ it("shows server dependency counts and leaves the supplier in the list", async (
     },
     error: null,
   });
-  await screen.getByRole("button", { name: "删除供应商 QA 供应商" }).click();
+  await screen.getByRole("button", { name: "更多操作 QA 供应商" }).click();
+  await screen.getByRole("menuitem", { name: "删除供应商" }).click();
   await screen.getByRole("button", { name: "确认删除" }).click();
   await expect
     .element(screen.getByRole("alert"))

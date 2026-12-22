@@ -56,17 +56,20 @@ export async function readRelated(
   provider: DataProvider,
   resource: string,
   filter: Record<string, unknown>,
+  options?: { columns: string[]; perPage: number },
 ) {
+  const perPage = options?.perPage ?? 100;
   const records: RaRecord[] = [];
   for (let page = 1; ; page++) {
     const result = await provider.getList(resource, {
       filter,
-      pagination: { page, perPage: 100 },
+      pagination: { page, perPage },
+      ...(options && { meta: { columns: options.columns } }),
       sort: { field: "id", order: "ASC" },
     });
     records.push(...result.data);
     if (
-      result.data.length < 100 ||
+      result.data.length < perPage ||
       (result.total !== undefined && records.length >= result.total)
     )
       return records;

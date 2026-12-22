@@ -136,7 +136,7 @@ function CalendarInput({
   return (
     <Popover open={open} onOpenChange={show}>
       <PopoverAnchor asChild>
-        <span className="flex w-full min-w-0 items-center gap-1">
+        <span className="ds-date-field flex w-full min-w-0 items-center gap-1">
           {buttonLabel ? (
             <PopoverTrigger asChild>
               <Button

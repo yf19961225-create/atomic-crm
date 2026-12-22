@@ -35,7 +35,7 @@ export function ManualTaskList() {
   );
   return (
     <section className="ds-page space-y-4">
-      <div className="flex items-center justify-between">
+      <div className="ds-page-heading flex items-center justify-between">
         <h1 className="text-3xl font-semibold">手动任务</h1>
         <Button asChild>
           <Link to="/calendar/tasks/new">新建手动任务</Link>
@@ -44,22 +44,24 @@ export function ManualTaskList() {
       <Link className="underline" to="/calendar">
         返回日历
       </Link>
-      <OwnerFilter state={owner} />
-      <label className="flex items-center gap-2">
-        <input
-          type="checkbox"
-          checked={completed}
-          onChange={(e) => setCompleted(e.target.checked)}
-        />
-        包含已完成任务
-      </label>
+      <div className="ds-calendar-filters">
+        <OwnerFilter state={owner} />
+        <label className="flex items-center gap-2">
+          <input
+            type="checkbox"
+            checked={completed}
+            onChange={(e) => setCompleted(e.target.checked)}
+          />
+          包含已完成任务
+        </label>
+      </div>
       {query.isPending && <p>正在加载任务…</p>}
       {query.error && (
         <p role="alert">
           无法加载任务。 <button onClick={() => query.refetch()}>重试</button>
         </p>
       )}
-      <ul className="divide-y rounded border">
+      <ul className="ds-task-list divide-y rounded border">
         {tasks.map((task) => (
           <li
             key={task.id}
@@ -217,7 +219,7 @@ function TaskEditor({
     (key) => record?.[key],
   ) as TaskSource | undefined;
   return (
-    <section className="ds-page ds-form-page max-w-3xl space-y-4">
+    <section className="ds-page ds-form-page ds-task-editor max-w-3xl space-y-4">
       <h1 className="text-3xl font-semibold">
         {record ? "编辑手动任务" : "新建手动任务"}
       </h1>
@@ -252,8 +254,8 @@ function TaskEditor({
       <p className="text-muted-foreground">
         任务可以独立存在，也可以关联一个来源。设置截止日期后会显示在日历中。
       </p>
-      <form onSubmit={submit} className="space-y-4">
-        <label className="block">
+      <form onSubmit={submit} className="grid gap-5 sm:grid-cols-2">
+        <label className="block sm:col-span-2">
           任务标题
           <input
             className={inputClass}
@@ -348,7 +350,7 @@ function TaskEditor({
             </button>
           </p>
         )}
-        <label className="block">
+        <label className="block sm:col-span-2">
           备注
           <textarea
             className={inputClass}
@@ -356,27 +358,29 @@ function TaskEditor({
             onChange={(e) => set("notes", e.target.value)}
           />
         </label>
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={!!values.completed_at}
-            onChange={(e) =>
-              set(
-                "completed_at",
-                e.target.checked ? new Date().toISOString() : null,
-              )
+        <div className="flex items-center justify-between sm:col-span-2 border-t pt-4">
+          <label className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              checked={!!values.completed_at}
+              onChange={(e) =>
+                set(
+                  "completed_at",
+                  e.target.checked ? new Date().toISOString() : null,
+                )
+              }
+            />
+            已完成
+          </label>
+          <Button
+            type="submit"
+            disabled={
+              busy || (!!resource && (choices.isPending || !!choices.error))
             }
-          />
-          已完成
-        </label>
-        <Button
-          type="submit"
-          disabled={
-            busy || (!!resource && (choices.isPending || !!choices.error))
-          }
-        >
-          {busy ? "正在保存…" : "保存任务"}
-        </Button>
+          >
+            {busy ? "正在保存…" : "保存任务"}
+          </Button>
+        </div>
         {message && <p role={failed ? "alert" : "status"}>{message}</p>}
       </form>
     </section>

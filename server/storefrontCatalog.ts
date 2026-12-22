@@ -11,6 +11,7 @@ const source = "https://www.romiku.com/api/storefront-catalog.php";
 type Snapshot = {
   revision: string;
   bySku: Map<string, StorefrontRecord>;
+  byFoldedSku: Map<string, StorefrontRecord | null>;
   entries: Array<{
     record: StorefrontRecord;
     canonical: string;
@@ -33,6 +34,7 @@ export function indexSnapshot(data: {
   )
     throw new Error("invalid_catalog_snapshot");
   const bySku = new Map<string, StorefrontRecord>();
+  const byFoldedSku = new Map<string, StorefrontRecord | null>();
   const ids = new Set<string>();
   const entries = data.result.map((record) => {
     if (
@@ -50,6 +52,8 @@ export function indexSnapshot(data: {
     )
       throw new Error("invalid_catalog_record");
     bySku.set(record.sku, record);
+    const folded = record.sku.trim().toUpperCase();
+    byFoldedSku.set(folded, byFoldedSku.has(folded) ? null : record);
     ids.add(record._id);
     const terms = Object.values(record.name ?? {});
     for (
@@ -64,7 +68,13 @@ export function indexSnapshot(data: {
       terms: terms.map((s) => s.toLowerCase()),
     };
   });
-  return { revision: data.revision, bySku, entries };
+  return { revision: data.revision, bySku, byFoldedSku, entries };
+}
+
+/** Exact, unique SKU matches only. Keep separators and leading zeroes. */
+export function catalogBatch(snapshot: Snapshot, skus: string[]) {
+  const keys = new Set(skus.map((s) => s.trim().toUpperCase()));
+  return Array.from(keys).flatMap((key) => snapshot.byFoldedSku.get(key) ?? []);
 }
 
 async function download() {

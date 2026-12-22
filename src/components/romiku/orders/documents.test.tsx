@@ -110,6 +110,7 @@ async function setup(
       documentId: response.data,
     });
   };
+  const snapshots = vi.spyOn(provider, "documentSnapshot");
   const screen = await render(
     <MemoryRouter initialEntries={[path]}>
       <CoreAdminContext dataProvider={provider}>
@@ -117,7 +118,7 @@ async function setup(
       </CoreAdminContext>
     </MemoryRouter>,
   );
-  return { screen, provider };
+  return { screen, provider, snapshots };
 }
 it("shows the database receivable in the Orders list and opens its detail", async () => {
   const { screen } = await setup("/orders");
@@ -805,3 +806,58 @@ it.each([
       .toBeDisabled();
   },
 );
+
+it.each(["/orders/o", "/pi/p", "/quotes/q"])(
+  "reads the line snapshot once per open on %s",
+  async (path) => {
+    const { screen, snapshots } = await setup(path);
+    await expect
+      .element(screen.getByRole("button", { name: "编辑", exact: true }))
+      .toBeEnabled();
+    expect(snapshots).toHaveBeenCalledTimes(1);
+  },
+);
+
+it("reports a confirmed order save without waiting for payment history", async () => {
+  const { screen, provider } = await setup("/orders/o");
+  await screen.getByRole("button", { name: "编辑", exact: true }).click();
+  await screen.getByLabelText("单价", { exact: true }).fill("29");
+  let finish!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    finish = resolve;
+  });
+  const read = provider.getList.bind(provider);
+  provider.getList = async (resource, params) => {
+    if (resource === "romiku_payments") await pending;
+    return read(resource, params);
+  };
+  try {
+    await screen.getByRole("button", { name: "保存", exact: true }).click();
+    await expect
+      .element(screen.getByText("订单已保存。", { exact: true }), {
+        timeout: 1200,
+      })
+      .toBeVisible();
+    expect(
+      (await provider.getOne("romiku_order_items", { id: "oi" })).data
+        .unit_price,
+    ).toBe(29);
+  } finally {
+    finish();
+  }
+});
+
+it("returns to the filtered list after viewing an order", async () => {
+  const { screen } = await setup("/orders?archived=1");
+  await screen.getByRole("link", { name: "SO-001", exact: true }).click();
+  await screen
+    .getByRole("link", { name: /返回订单/ })
+    .first()
+    .click();
+  await expect
+    .element(screen.getByRole("link", { name: "SO-001", exact: true }))
+    .toBeVisible();
+  expect(
+    document.querySelector(".ds-list-toolbar input[type=checkbox]"),
+  ).toHaveProperty("checked", true);
+});

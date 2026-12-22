@@ -1,4 +1,4 @@
-import { Route } from "react-router";
+import { Navigate, Route } from "react-router";
 import { GlobalSearch } from "../search/GlobalSearch";
 import { RomikuCalendar } from "../calendar/RomikuCalendar";
 import { ManualTaskList, ManualTaskPage } from "../calendar/ManualTasks";
@@ -17,8 +17,7 @@ import {
   SupplierEdit,
   SupplierList,
 } from "../suppliers";
-import { romikuNavigation } from "./navigation";
-import { InquiryPage } from "../inquiries/InquiryPage";
+
 import { OutboundPage } from "../outbound/OutboundPage";
 import { CustomerPage } from "../customers/CustomerPage";
 import { ReceivablesPage } from "../payments/ReceivablesPage";
@@ -37,51 +36,8 @@ import {
   DocumentList,
 } from "../orders/DocumentPages";
 
-const RomikuPlaceholder = ({ label }: { label: string }) => (
-  <section
-    aria-labelledby="placeholder-heading"
-    className="ds-page ds-surface max-w-3xl space-y-2 p-6"
-  >
-    <h1
-      id="placeholder-heading"
-      className="text-3xl font-semibold tracking-tight"
-    >
-      {label}
-    </h1>
-    <p className="text-muted-foreground">
-      此 ROMIKU 工作区即将推出，暂时没有可用记录或操作。
-    </p>
-  </section>
-);
-
-const placeholderRoutes = romikuNavigation
-  .filter(
-    (item) =>
-      item.path !== "/" &&
-      item.path !== "/calendar" &&
-      item.path !== "/search" &&
-      item.path !== "/suppliers" &&
-      item.path !== "/website-inquiries" &&
-      item.path !== "/outbound-development" &&
-      item.path !== "/formal-customers" &&
-      item.path !== "/receivables" &&
-      item.path !== "/quotes" &&
-      item.path !== "/pi" &&
-      item.path !== "/orders" &&
-      item.path !== "/production" &&
-      item.path !== "/packing-shipping" &&
-      item.path !== "/product-library",
-  )
-  .map((item) => (
-    <Route
-      key={item.path}
-      path={item.path}
-      element={<RomikuPlaceholder label={item.label} />}
-    />
-  ));
-
+// The CRM root owns /settings on desktop and mobile.
 export const romikuRoutes = [
-  ...placeholderRoutes,
   <Route key="/search" path="/search" element={<GlobalSearch />} />,
   <Route key="/calendar" path="/calendar" element={<RomikuCalendar />} />,
   <Route
@@ -145,10 +101,16 @@ export const romikuRoutes = [
   <Route key="/quotes" path="/quotes" element={<QuoteList />} />,
   <Route key="/quotes/new" path="/quotes/new" element={<QuoteCreate />} />,
   <Route key="/quotes/:id" path="/quotes/:id" element={<QuoteDetail />} />,
+  // Old bookmarks should land on the dashboard, including resource URLs.
   <Route
     key="/website-inquiries"
-    path="/website-inquiries"
-    element={<InquiryPage />}
+    path="/website-inquiries/*"
+    element={<Navigate replace to="/" />}
+  />,
+  <Route
+    key="/romiku_website_inquiries"
+    path="/romiku_website_inquiries/*"
+    element={<Navigate replace to="/" />}
   />,
   <Route
     key="/outbound-development"

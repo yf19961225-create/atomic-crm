@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useMemo } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
 import { useDataProvider } from "ra-core";
@@ -65,11 +66,14 @@ function localDateTime(date: Date) {
 }
 
 export function RomikuCalendar() {
+  const mobile = useIsMobile();
   const provider = useDataProvider();
   const navigate = useNavigate();
   const owner = useOwnerFilter();
   const [params, setParams] = useSearchParams();
-  const type = params.get("type") || "";
+  const requestedType = params.get("type");
+  const type =
+    requestedType === "romiku_website_inquiries" ? "" : requestedType || "";
   const setType = (next: string) =>
     setParams(
       (current) => {
@@ -114,32 +118,33 @@ export function RomikuCalendar() {
           </Button>
         </div>
       </div>
-      <OwnerFilter state={owner} />
-      <label className="inline-flex items-center gap-2">
-        来源类型
-        <select
-          aria-label="来源类型"
-          className="rounded border p-2"
-          value={type}
-          onChange={(event) => setType(event.target.value)}
-        >
-          <option value="">全部来源</option>
-          {[
-            ["romiku_website_inquiries", "网站询盘"],
-            ["romiku_outbound_companies", "外贸开发"],
-            ["romiku_quotes", "报价单"],
-            ["romiku_pis", "形式发票"],
-            ["romiku_orders", "订单"],
-            ["romiku_production_orders", "生产"],
-            ["romiku_packing_lists", "装箱"],
-            ["romiku_manual_tasks", "手动任务"],
-          ].map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
+      <div className="ds-calendar-filters">
+        <OwnerFilter state={owner} />
+        <label className="inline-flex items-center gap-2">
+          来源类型
+          <select
+            aria-label="来源类型"
+            className="rounded border p-2"
+            value={type}
+            onChange={(event) => setType(event.target.value)}
+          >
+            <option value="">全部来源</option>
+            {[
+              ["romiku_outbound_companies", "外贸开发"],
+              ["romiku_quotes", "报价单"],
+              ["romiku_pis", "形式发票"],
+              ["romiku_orders", "订单"],
+              ["romiku_production_orders", "生产"],
+              ["romiku_packing_lists", "装箱"],
+              ["romiku_manual_tasks", "手动任务"],
+            ].map(([value, label]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {query.isPending && <p>正在加载日历…</p>}
       {query.error && (
         <p role="alert">
@@ -171,9 +176,10 @@ export function RomikuCalendar() {
           <TodayAgenda
             events={calendarEvents(query.data, owner.effectiveOwner, "", "")}
           />
-          <div className="min-w-0 rounded border bg-background p-3">
+          <div className="min-w-0">
             <FullCalendar
               {...calendarOptions}
+              height={mobile ? 530 : undefined}
               events={events}
               dateClick={dateClick}
               eventClick={(info) => {

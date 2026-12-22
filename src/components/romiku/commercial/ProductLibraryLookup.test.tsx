@@ -1237,3 +1237,19 @@ describe("exactSkuMatch", () => {
     ).toBeUndefined();
   });
 });
+
+it("looks up a repeated pasted SKU once and preserves all positions", async () => {
+  const { snapshotsForSkus } = await import("./ProductLibraryLookup");
+  const urls: string[][] = [];
+  vi.stubGlobal("fetch", async (url: string) => {
+    urls.push(new URL(url, location.origin).searchParams.getAll("sku"));
+    return Response.json({ result: [] });
+  });
+  try {
+    const rows = await snapshotsForSkus(["SKU-A", "SKU-B", "SKU-A"]);
+    expect(rows.map((row) => row.sku)).toEqual(["SKU-A", "SKU-B", "SKU-A"]);
+    expect(urls).toEqual([["SKU-A", "SKU-B"]]);
+  } finally {
+    vi.unstubAllGlobals();
+  }
+});

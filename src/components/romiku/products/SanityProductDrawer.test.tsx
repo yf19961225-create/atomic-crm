@@ -113,8 +113,10 @@ describe("product supplier actions", () => {
         managementClient={management}
       />,
     );
-    await screen.getByRole("button", { name: "更换供应商" }).click();
-    await screen.getByLabelText("目标供应商").selectOptions("supplier-b");
+    await screen.getByRole("button", { name: /更多操作/ }).click();
+    await screen.getByRole("menuitem", { name: "更换供应商" }).click();
+    await screen.getByRole("combobox", { name: "目标供应商" }).click();
+    await screen.getByRole("option", { name: "目标供应商" }).click();
     await screen.getByRole("button", { name: "确认更换供应商" }).click();
     await expect
       .element(screen.getByText("该供应商已经关联此产品。"))
@@ -151,9 +153,11 @@ describe("product supplier actions", () => {
         managementClient={management}
       />,
     );
-    await screen.getByRole("button", { name: "删除关联" }).click();
+    await screen.getByRole("button", { name: /更多操作/ }).click();
+    await screen.getByRole("menuitem", { name: "删除关联" }).click();
     expect(management.remove).not.toHaveBeenCalled();
-    await screen.getByRole("button", { name: "删除关联" }).click();
+    await screen.getByRole("button", { name: /更多操作/ }).click();
+    await screen.getByRole("menuitem", { name: "删除关联" }).click();
     expect(management.remove).toHaveBeenCalledWith("relation-1");
     confirm.mockRestore();
   });
@@ -188,18 +192,24 @@ describe("SanityProductDrawer", () => {
         client={client}
       />,
     );
-    for (const label of [
-      "供应商",
-      "供应商货号",
-      "供应商起订量",
-      "交期",
-      "首选供应商",
-      "产品备注",
-    ]) {
-      await expect
-        .element(screen.getByLabelText(label, { exact: true }))
-        .toBeVisible();
-    }
+    await expect
+      .element(screen.getByRole("combobox", { name: "供应商", exact: true }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("button", { name: "保存关联" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "保存备注" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "保存装箱信息" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByRole("button", { name: "新增参考成本" }))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByLabelText("产品备注", { exact: true }))
+      .toBeVisible();
     await expect.element(screen.getByText("参考成本 / 成本历史")).toBeVisible();
     await expect.element(screen.getByPlaceholder("参考成本")).toBeVisible();
     await expect.element(screen.getByText(/手动/)).toBeVisible();
@@ -228,9 +238,8 @@ describe("SanityProductDrawer", () => {
         client={client}
       />,
     );
-    await screen
-      .getByLabelText("供应商", { exact: true })
-      .selectOptions("supplier-a");
+    await screen.getByRole("combobox", { name: "供应商", exact: true }).click();
+    await screen.getByRole("option", { name: /华东供应商/ }).click();
     await screen.getByPlaceholder("参考成本").fill("12");
     await screen
       .getByLabelText("成本生效日期", { exact: true })
@@ -450,13 +459,15 @@ describe("SanityProductDrawer", () => {
     });
     const screen = await render(drawerWithObserver(client));
     await expect.element(screen.getByLabelText("每箱数量")).toHaveValue(24);
-    await screen
-      .getByLabelText("供应商", { exact: true })
-      .selectOptions("supplier-a");
+    await screen.getByRole("combobox", { name: "供应商", exact: true }).click();
+    await screen.getByRole("option", { name: /华东供应商/ }).click();
+    await expect
+      .element(screen.getByLabelText("首选供应商", { exact: true }))
+      .toBeVisible();
     await screen.getByLabelText("供应商货号").fill("SUP-24");
     await screen.getByLabelText("供应商起订量").fill("120");
     await screen.getByLabelText("交期").fill("10");
-    await screen.getByRole("button", { name: "新增并保存供应商关联" }).click();
+    await screen.getByRole("button", { name: "保存关联" }).click();
     expect(client.createSupplier).toHaveBeenCalledWith(
       expect.objectContaining({
         supplier_item_number: "SUP-24",

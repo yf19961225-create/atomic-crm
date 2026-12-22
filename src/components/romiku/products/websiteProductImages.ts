@@ -35,8 +35,11 @@ export const loadWebsiteProductDetails = async (
   // Current records carry both fields. Don't fetch a second release while a
   // quotation is being prepared. Older snapshots may only have the SKU.
   if (
-    products.every((p) =>
-      p.images?.[0]?.url?.startsWith("https://www.romiku.com/media/products/"),
+    products.every(
+      (p) =>
+        p.images?.[0]?.url?.startsWith(
+          "https://www.romiku.com/media/products/",
+        ) || p.images?.[0]?.url?.startsWith(location.origin + "/media/"),
     )
   ) {
     return {

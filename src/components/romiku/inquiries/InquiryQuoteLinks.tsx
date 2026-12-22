@@ -4,14 +4,15 @@ import { Link } from "react-router";
 import { Button } from "@/components/ui/button";
 
 export function QuoteInquirySource({ inquiryId }: { inquiryId: string }) {
-  const { data } = useGetOne("romiku_website_inquiries", { id: inquiryId });
+  const { data } = useGetOne(
+    "romiku_website_inquiries",
+    { id: inquiryId },
+    { retry: false },
+  );
   return (
-    <Link
-      className="underline"
-      to={`/website-inquiries?record=${encodeURIComponent(inquiryId)}`}
-    >
-      来源网站询盘：{data?.document_number || "查看询盘"}
-    </Link>
+    <span className="text-muted-foreground">
+      历史来源{data?.document_number ? " · " + data.document_number : ""}
+    </span>
   );
 }
 export function InquiryQuoteLinks({ inquiryId }: { inquiryId: string }) {

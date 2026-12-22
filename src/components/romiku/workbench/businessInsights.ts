@@ -67,36 +67,67 @@ export function receivablesAging(orders: RaRecord[], today: string) {
   return result;
 }
 
-export type SourceConversion = {
-  label: string;
-  leads: number | null;
-  deals: number;
-};
+const salesStatuses = new Set([
+  ...inTransitStatuses,
+  "shipped",
+  "awaiting_payment",
+  "completed",
+]);
 
-/**
- * Where recent orders came from: website inquiries, outbound development, or
- * neither (repeat customers / direct). `leads` is how many records of that
- * source were created in the same window.
- */
-export function sourceConversion(
+export function monthlySales(
   orders: RaRecord[],
-  inquiryLeads: number,
-  outboundLeads: number,
-): SourceConversion[] {
-  const live = orders.filter((o) => !closedStatuses.includes(String(o.status)));
-  const fromInquiry = live.filter((o) => o.source_website_inquiry_id).length;
-  const fromOutbound = live.filter(
-    (o) => !o.source_website_inquiry_id && o.outbound_company_id,
-  ).length;
-  return [
-    { label: "网站询盘", leads: inquiryLeads, deals: fromInquiry },
-    { label: "外贸开发", leads: outboundLeads, deals: fromOutbound },
-    {
-      label: "老客户 / 直接下单",
-      leads: null,
-      deals: live.length - fromInquiry - fromOutbound,
-    },
-  ];
+  history: RaRecord[],
+  today: string,
+) {
+  const months = Array.from({ length: 6 }, (_, index) =>
+    monthStart(today, index - 5).slice(0, 7),
+  );
+  const firstSale = new Map<string, string>();
+  const migrated = new Set<string>();
+  for (const event of history) {
+    if (event.resource_type !== "order" || !salesStatuses.has(event.to_status))
+      continue;
+    const id = String(event.resource_id);
+    // A migration snapshot is not the date an older sale took place.
+    if (event.change_source === "migration") {
+      migrated.add(id);
+      continue;
+    }
+    const day = shanghaiDay(event.changed_at);
+    if (day && day < (firstSale.get(id) ?? "9999-12-31"))
+      firstSale.set(id, day);
+  }
+  let newOrders = 0;
+  const byCurrency = new Map<string, number[]>();
+  for (const order of orders) {
+    if (order.archived_at || !salesStatuses.has(order.status)) continue;
+    const created = shanghaiDay(order.created_at);
+    if (created && created <= today && created.startsWith(months[5]))
+      newOrders++;
+    const id = String(order.id);
+    const date =
+      (!migrated.has(id) ? firstSale.get(id) : undefined) ??
+      shanghaiDay(order.document_date) ??
+      created;
+    if (!date || date > today) continue;
+    const index = months.indexOf(date.slice(0, 7));
+    if (index < 0) continue;
+    const currency = String(order.currency || "—");
+    const cents = byCurrency.get(currency) ?? months.map(() => 0);
+    cents[index] += Math.round(Number(order.total || 0) * 100);
+    byCurrency.set(currency, cents);
+  }
+  const series = Array.from(byCurrency, ([currency, cents]) => ({
+    currency,
+    values: cents.map((value) => value / 100),
+  })).sort((a, b) => a.currency.localeCompare(b.currency));
+  return { months, series, newOrders };
+}
+export function monthComparison(current: number, previous: number) {
+  if (previous <= 0) return current > 0 ? "上月无销售额" : "与上月持平";
+  const pct = ((current - previous) / previous) * 100;
+  if (pct === 0) return "与上月持平";
+  return `较上月 ${pct > 0 ? "+" : "−"}${Math.abs(pct).toFixed(1)}%`;
 }
 
 /** First day of the month `offset` months from `today` (YYYY-MM-DD). */

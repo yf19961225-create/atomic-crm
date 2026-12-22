@@ -58,7 +58,7 @@ export function FormalCustomerSelector({
     });
   };
   return (
-    <div className="relative grid gap-1">
+    <div className="ds-customer-picker relative grid gap-1">
       <label className="flex items-center gap-2 text-sm">
         <input
           type="checkbox"
@@ -117,17 +117,19 @@ export function FormalCustomerSelector({
         <button type="button" onClick={submitSearch}>
           搜索
         </button>
-        <button
-          type="button"
-          onClick={() => {
-            setQuery("");
-            setCommittedQuery("");
-            setPage(1);
-            setActiveIndex(0);
-          }}
-        >
-          清空
-        </button>
+        {(query || committedQuery) && (
+          <button
+            type="button"
+            onClick={() => {
+              setQuery("");
+              setCommittedQuery("");
+              setPage(1);
+              setActiveIndex(0);
+            }}
+          >
+            清空
+          </button>
+        )}
       </div>
       {open && (
         <div

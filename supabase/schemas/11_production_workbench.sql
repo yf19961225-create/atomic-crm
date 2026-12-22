@@ -34,7 +34,7 @@ begin
    message:='订单默认值已变化，请返回产品选择步骤重新载入。'; code:='STALE'; raise exception 'invalid';
   end if;
   saved:=o.production_defaults_snapshot || jsonb_build_object('source',jsonb_build_object('kind','order','id',o.id,'copied_at',now()),'initialized_at',now());
-  insert into public.romiku_production_orders(order_id,status,marking_snapshot,factory_due_at) values(o.id,'pending_send',saved,nullif(header->>'factory_due_at','')::timestamptz) returning * into p;
+  insert into public.romiku_production_orders(order_id,name,status,marking_snapshot,factory_due_at) values(o.id,header->>'name','pending_send',saved,nullif(header->>'factory_due_at','')::timestamptz) returning * into p;
   target:=p.id;
  end if;
  saved:=coalesce(header->'marking_snapshot',p.marking_snapshot);
@@ -121,6 +121,10 @@ begin
  end loop;
  -- Apply cancelled → active only after all item quantities have their final values.
  update public.romiku_production_orders set status=next_status where id=target and status is distinct from next_status;
+ if production_id is null and nullif(btrim(header->>'name'),'') is not null
+    and not exists (select 1 from public.romiku_production_orders h where h.id=target and h.name=header->>'name') then
+  message:='生产名称未能保存，已保留输入内容，请重试。'; code:='NAME_NOT_SAVED'; raise exception 'invalid';
+ end if;
  return jsonb_build_object('ok',true,'id',target);
 exception
  when sqlstate 'P4202' then return jsonb_build_object('ok',false,'code','INVALID_BARCODE','message',sqlerrm);

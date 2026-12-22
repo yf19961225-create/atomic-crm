@@ -30,12 +30,13 @@ describe("RomikuLayout", () => {
 
     const expectedLinks = [
       ["工作台", "/"],
-      ["网站询盘", "/website-inquiries"],
+      ["全局搜索", "/search"],
       ["外贸开发", "/outbound-development"],
       ["正式客户", "/formal-customers"],
       ["报价单", "/quotes"],
       ["PI", "/pi"],
       ["订单", "/orders"],
+      ["收款", "/receivables"],
       ["生产", "/production"],
       ["装箱与发货", "/packing-shipping"],
       ["日历", "/calendar"],
@@ -50,6 +51,9 @@ describe("RomikuLayout", () => {
         .toHaveAttribute("href", href);
     }
 
+    await expect
+      .element(navigation.getByRole("link", { name: "网站询盘" }))
+      .not.toBeInTheDocument();
     await expect
       .element(navigation.getByRole("link", { name: "Contacts" }))
       .not.toBeInTheDocument();
@@ -80,6 +84,9 @@ describe("RomikuLayout", () => {
     await expect
       .element(screen.getByText("移动端侧边栏", { exact: true }))
       .toBeVisible();
+    await expect
+      .element(screen.getByRole("link", { name: "网站询盘" }))
+      .not.toBeInTheDocument();
   });
 });
 

@@ -1,27 +1,26 @@
 import { AtomicSaveRecovery } from "../commercial/AtomicSaveRecovery";
 import {
   resolveDocumentSave,
-  resolveDocumentSource,
   getDocumentCreationId,
   finishDocumentCreation,
 } from "../commercial/atomicDocumentSave";
 import { editableSignature } from "../updates/editableSnapshot";
 import { useAppDraft } from "../updates/drafts";
-import { orderInquiryItems } from "../inquiries/inquirySavedItems";
 import { useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router";
-import { useDataProvider, useGetOne } from "ra-core";
+import { useDataProvider } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { readRelated } from "../outbound/workflow";
 import { errorMessage } from "../outbound/RelatedRecords";
 import {
   createQuote,
-  quoteFromInquiry,
   quoteSourceResources,
   type QuoteSource,
 } from "./quoteWorkflow";
 import { FormalCustomerSelector } from "../commercial/FormalCustomerSelector";
+
+type CreationSource = Exclude<QuoteSource, "inquiry">;
 
 export function QuoteCreate() {
   const documentId = useRef(getDocumentCreationId("quote"));
@@ -30,14 +29,14 @@ export function QuoteCreate() {
   const [recoveredId, setRecoveredId] = useState<string | null>(null);
   const [params] = useSearchParams();
   const initialSource = params.get("source");
-  const [source, setSource] = useState<QuoteSource>(
-    initialSource === "inquiry" ||
-      initialSource === "outbound" ||
-      initialSource === "customer"
-      ? initialSource
-      : "direct",
+  const canPrefill =
+    initialSource === "outbound" || initialSource === "customer";
+  const [source, setSource] = useState<CreationSource>(
+    canPrefill ? initialSource : "direct",
   );
-  const [sourceId, setSourceId] = useState(params.get("sourceId") || "");
+  const [sourceId, setSourceId] = useState(
+    canPrefill ? params.get("sourceId") || "" : "",
+  );
   const [buyer, setBuyer] = useState("");
   const [customer, setCustomer] = useState<{
     formalCustomerId: string;
@@ -60,14 +59,14 @@ export function QuoteCreate() {
     queryFn: () =>
       readRelated(
         provider,
-        quoteSourceResources[source as Exclude<QuoteSource, "direct">],
+        quoteSourceResources[source as Exclude<CreationSource, "direct">],
         {},
       ),
     enabled: source !== "direct",
   });
   const create = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (source === "inquiry" || pending.current || recoveredId) return;
+    if (pending.current || recoveredId) return;
     submittedCreate.current ??= signature;
     pending.current = true;
     setBusy(true);
@@ -113,13 +112,12 @@ export function QuoteCreate() {
               className="rounded border p-2"
               value={source}
               onChange={(event) => {
-                setSource(event.target.value as QuoteSource);
+                setSource(event.target.value as CreationSource);
                 setSourceId("");
                 setFailure("");
               }}
             >
               <option value="direct">直接创建</option>
-              <option value="inquiry">网站询盘</option>
               <option value="outbound">主动开发</option>
               <option value="customer">正式客户</option>
             </select>
@@ -173,19 +171,17 @@ export function QuoteCreate() {
         {source !== "direct" && choices.error && (
           <p role="alert">无法加载来源记录。</p>
         )}
-        {source !== "inquiry" && (
-          <Button
-            type="submit"
-            disabled={
-              busy ||
-              !!recoveredId ||
-              (source !== "direct" &&
-                (!sourceId || choices.isPending || !!choices.error))
-            }
-          >
-            {busy ? "创建中…" : "创建报价单"}
-          </Button>
-        )}
+        <Button
+          type="submit"
+          disabled={
+            busy ||
+            !!recoveredId ||
+            (source !== "direct" &&
+              (!sourceId || choices.isPending || !!choices.error))
+          }
+        >
+          {busy ? "创建中…" : "创建报价单"}
+        </Button>
         {failure && !recoveredId && (
           <Button
             type="button"
@@ -231,160 +227,6 @@ export function QuoteCreate() {
         )}
         {failure && <p role="alert">{failure}</p>}
       </form>
-      {source === "inquiry" && sourceId && (
-        <InquiryConfirmation
-          key={sourceId}
-          inquiryId={sourceId}
-          onCreated={(id) => {
-            setBaseline(signature);
-            navigate(`/quotes/${id}`);
-          }}
-        />
-      )}
-    </section>
-  );
-}
-
-function InquiryConfirmation({
-  inquiryId,
-  onCreated,
-}: {
-  inquiryId: string;
-  onCreated: (id: string) => void;
-}) {
-  const provider = useDataProvider();
-  const pending = useRef(false);
-  const inquiry = useGetOne("romiku_website_inquiries", { id: inquiryId });
-  const items = useQuery({
-    queryKey: ["quote-original-items", inquiryId],
-    queryFn: async () =>
-      orderInquiryItems(
-        await readRelated(provider, "romiku_website_inquiry_items", {
-          inquiry_id: inquiryId,
-        }),
-      ),
-  });
-  const [excluded, setExcluded] = useState<string[]>([]);
-  useAppDraft(excluded.length > 0);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState("");
-  const selected = (items.data || [])
-    .filter((item) => !excluded.includes(String(item.id)))
-    .map((item) => String(item.id));
-  const confirm = async () => {
-    if (pending.current) return;
-    pending.current = true;
-    setBusy(true);
-    setFailure("");
-    try {
-      const id = await quoteFromInquiry(provider, inquiryId, selected);
-      setExcluded([]);
-      onCreated(id);
-    } catch (cause) {
-      setFailure(errorMessage(cause));
-    } finally {
-      pending.current = false;
-      setBusy(false);
-    }
-  };
-  if (inquiry.isPending || items.isPending) return <p>正在加载原始询盘…</p>;
-  if (inquiry.error || items.error || !inquiry.data)
-    return <p role="alert">无法加载原始询盘。</p>;
-  return (
-    <section className="space-y-4 rounded border p-4">
-      <h2 className="text-xl font-semibold">确认询盘产品项</h2>
-      <p>
-        {inquiry.data.document_number} · {inquiry.data.customer_name} ·{" "}
-        {inquiry.data.email}
-      </p>
-      <p className="text-muted-foreground text-sm">
-        可选择全部或部分产品项。确认后将选中的原始产品项复制到新的报价单；之后可
-        编辑报价单副本。
-      </p>
-      <fieldset disabled={busy} className="space-y-4">
-        <div className="flex gap-3">
-          <Button variant="outline" onClick={() => setExcluded([])}>
-            全选
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() =>
-              setExcluded((items.data || []).map((item) => String(item.id)))
-            }
-          >
-            清除选择
-          </Button>
-        </div>
-        <table className="w-full text-left text-sm">
-          <thead>
-            <tr>
-              <th>包含</th>
-              <th>SKU</th>
-              <th>原始数量</th>
-              <th>原始要求</th>
-            </tr>
-          </thead>
-          <tbody>
-            {items.data?.map((item) => (
-              <tr key={item.id} className="border-t">
-                <td className="py-3">
-                  <input
-                    type="checkbox"
-                    aria-label={`包含 ${item.sku}`}
-                    checked={!excluded.includes(String(item.id))}
-                    onChange={(event) =>
-                      setExcluded(
-                        event.target.checked
-                          ? excluded.filter((id) => id !== String(item.id))
-                          : [...excluded, String(item.id)],
-                      )
-                    }
-                  />
-                </td>
-                <td>{item.sku}</td>
-                <td>{item.quantity}</td>
-                <td>{item.requirement || "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-        {!items.data?.length && <p>此询盘没有可报价的产品项。</p>}
-        <p>已选择 {selected.length} 项</p>
-        <Button onClick={confirm} disabled={!selected.length || busy}>
-          {busy ? "正在创建快照…" : "确认并创建报价单"}
-        </Button>
-      </fieldset>
-      {failure && (
-        <Button
-          variant="outline"
-          disabled={busy}
-          onClick={async () => {
-            if (pending.current) return;
-            pending.current = true;
-            setBusy(true);
-            try {
-              const result = await resolveDocumentSource(provider, {
-                sourceKind: "inquiry",
-                sourceId: inquiryId,
-                targetKind: "quote",
-                selectedItemIds: selected,
-              });
-              if (result) {
-                setExcluded([]);
-                onCreated(result.document_id);
-              } else setFailure("尚未查询到创建结果，请保留当前选择。");
-            } catch (cause) {
-              setFailure(errorMessage(cause));
-            } finally {
-              pending.current = false;
-              setBusy(false);
-            }
-          }}
-        >
-          查询创建结果
-        </Button>
-      )}
-      {failure && <p role="alert">{failure}</p>}
     </section>
   );
 }

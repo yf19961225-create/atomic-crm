@@ -42,25 +42,28 @@ export function OrderSelect({
     (o) => !words || o.id === value || label(o).toLowerCase().includes(words),
   );
   return (
-    <div className="flex flex-wrap items-center gap-2">
-      <input
-        className="rounded border p-2"
-        aria-label="搜索订单"
-        placeholder="输入单号或客户名搜索"
-        value={search}
-        disabled={query.isPending || !!query.error}
-        onChange={(e) => {
-          const next = e.target.value;
-          setSearch(next);
-          // One match left: pick it, so typing the order number is enough.
-          const text = next.trim().toLowerCase();
-          const matches = (query.data ?? []).filter((o) =>
-            label(o).toLowerCase().includes(text),
-          );
-          if (text && matches.length === 1 && matches[0].id !== value)
-            onChange(String(matches[0].id));
-        }}
-      />
+    <div className="ds-order-select">
+      <label>
+        搜索订单
+        <input
+          className="rounded border p-2"
+          aria-label="搜索订单"
+          placeholder="输入单号或客户名搜索"
+          value={search}
+          disabled={query.isPending || !!query.error}
+          onChange={(e) => {
+            const next = e.target.value;
+            setSearch(next);
+            // One match left: pick it, so typing the order number is enough.
+            const text = next.trim().toLowerCase();
+            const matches = (query.data ?? []).filter((o) =>
+              label(o).toLowerCase().includes(text),
+            );
+            if (text && matches.length === 1 && matches[0].id !== value)
+              onChange(String(matches[0].id));
+          }}
+        />
+      </label>
       <label className="block">
         订单{" "}
         <select

@@ -3,14 +3,14 @@ import type { RaRecord } from "ra-core";
 export const searchTypes = [
   "formal_customer",
   "outbound",
-  "website_inquiry",
   "quote",
   "pi",
   "order",
   "production",
   "packing",
 ] as const;
-export type SearchType = (typeof searchTypes)[number];
+// Legacy records remain valid in the data layer, outside global search.
+export type SearchType = (typeof searchTypes)[number] | "website_inquiry";
 export type SearchItem = {
   status?: string;
   id: string;

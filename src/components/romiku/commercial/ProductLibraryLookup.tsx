@@ -7,7 +7,10 @@ import {
 } from "../products/productProcurementOverlay";
 import { ProductCandidateImage } from "../products/ProductCandidateImage";
 import type { SanityCatalogProduct } from "../products/sanityCatalogSource";
-import { createSanityCatalogSource } from "../products/sanityCatalogSource";
+import {
+  createSanityCatalogSource,
+  lookupCatalogSkus,
+} from "../products/sanityCatalogSource";
 import { createSupabaseProcurementOverlayClient } from "../products/supabaseProcurementOverlayClient";
 import {
   catalogThumbnailImageCandidates,
@@ -235,27 +238,26 @@ export async function snapshotsForSkus(
     capturePacking?: boolean;
   } = {},
 ): Promise<Array<Record<string, unknown> & { sku: string }>> {
-  const source = createSanityCatalogSource();
-  const found = await Promise.all(
-    skus.map(async (sku) => {
-      const page = await source
-        .getPage({ search: sku, includeUnpublished: false })
-        .catch(() => undefined);
-      return page ? exactSkuMatch(page.products, sku) : undefined;
-    }),
+  const found = await lookupCatalogSkus(skus);
+  const products = [...found.values()].filter(
+    (p): p is SanityCatalogProduct => p !== null,
   );
-  const products = found.filter((product): product is SanityCatalogProduct =>
-    Boolean(product),
-  );
-  const overlay =
-    options.capturePacking && products.length
-      ? await loadProductProcurementOverlay(
-          products,
-          createSupabaseProcurementOverlayClient(),
-        ).catch(() => undefined)
-      : undefined;
-  return skus.map((sku, index) => {
-    const product = found[index];
+  const overlay = new Map<string, ProductOverlay>();
+  if (options.capturePacking && products.length) {
+    const client = createSupabaseProcurementOverlayClient();
+    // The REST overlay filter includes both IDs and SKUs. Bound its length.
+    const groups = [];
+    for (let i = 0; i < products.length; i += 40)
+      groups.push(
+        loadProductProcurementOverlay(products.slice(i, i + 40), client, {
+          includeCosts: false,
+        }),
+      );
+    for (const group of await Promise.all(groups))
+      for (const [id, value] of group) overlay.set(id, value);
+  }
+  return skus.map((sku) => {
+    const product = found.get(sku.trim().toUpperCase());
     if (!product) return { sku };
     return createItemSnapshot(
       product,
@@ -463,6 +465,7 @@ export function ProductLibraryLookup({
         ? await loadProductProcurementOverlay(
             [product],
             createSupabaseProcurementOverlayClient(),
+            { includeCosts: false },
           )
             .then((overlay) => overlay.get(product.id))
             .catch(() => undefined)
@@ -583,7 +586,7 @@ export function ProductLibraryLookup({
   const results = searchPanelOpen &&
     (loading || query || products.length > 0) && (
       <ul
-        className="max-h-80 w-full overflow-y-auto rounded border bg-background shadow-md"
+        className="ds-product-options max-h-80 w-full overflow-y-auto rounded border bg-background shadow-md"
         style={{ maxHeight: 320, overflowY: "auto" }}
       >
         {loading && <li className="p-2">正在搜索产品…</li>}
@@ -697,6 +700,7 @@ export function ProductLibraryLookup({
         placeholder={manualEntry ? "输入货号，按 Enter" : "SKU / 产品名称"}
       />
       <div
+        data-sku-actions=""
         className={
           // A saved row's search/clear links stay out of the way until the
           // row is hovered or the SKU box is in use.
@@ -720,7 +724,7 @@ export function ProductLibraryLookup({
             手工录入
           </button>
         )}
-        {clearButton}
+        {search && clearButton}
       </div>
       {!wideCommercial && results && (
         <div className="absolute z-20 mt-1 w-full">{results}</div>

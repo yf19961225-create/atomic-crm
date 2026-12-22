@@ -15,7 +15,7 @@ const catalogProduct: SanityCatalogProduct = {
   skuSort: "RMK-100",
   isPublished: true,
   sku: "RMK-100",
-  name: { zh: "产品目录中的产品", en: "Catalog product" },
+  name: { zh: "测试产品 RMK-100", en: "Catalog product" },
 };
 
 describe("ProductLibrary", () => {
@@ -35,9 +35,15 @@ describe("ProductLibrary", () => {
     await expect
       .element(screen.getByRole("tab", { name: "产品目录" }))
       .toHaveAttribute("data-state", "active");
-    await expect.element(screen.getByText("产品目录中的产品")).toBeVisible();
-    await expect.element(screen.getByRole("tab", { name: "扩展信息" })).toBeVisible();
-    await expect.element(screen.getByRole("tab", { name: "产品供应商" })).toBeVisible();
-    await expect.element(screen.getByRole("tab", { name: "参考成本" })).toBeVisible();
+    await expect.element(screen.getByText("测试产品 RMK-100")).toBeVisible();
+    await expect
+      .element(screen.getByRole("tab", { name: "扩展信息" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("tab", { name: "产品供应商" }))
+      .toBeVisible();
+    await expect
+      .element(screen.getByRole("tab", { name: "参考成本" }))
+      .toBeVisible();
   });
 });

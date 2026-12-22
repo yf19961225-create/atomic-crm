@@ -44,7 +44,9 @@ beforeEach(() => {
     error: null,
   }));
 });
-it("requests eight groups once, then loads only the selected group", async () => {
+it("requests seven groups without website inquiries, then loads only the selected group", async () => {
+  expect(searchTypes).toHaveLength(7);
+  expect(searchTypes).not.toContain("website_inquiry");
   const screen = await render(
     <QueryClientProvider client={new QueryClient()}>
       <MemoryRouter initialEntries={["/search?q=needle"]}>

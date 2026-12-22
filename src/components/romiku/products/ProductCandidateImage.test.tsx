@@ -237,3 +237,23 @@ it("does not accept a zero-dimension load as a valid product image", async () =>
   await expect.element(screen.getByText("暂无图片")).toBeVisible();
   expect(loaded).not.toHaveBeenCalled();
 });
+
+it("does not time out a thumbnail far below the viewport before scrolling", async () => {
+  const screen = await render(
+    <div style={{ paddingTop: "6000px" }}>
+      <ProductCandidateImage
+        sku="DEFER"
+        candidates={[website]}
+        alt="远处产品"
+        sizeClassName="h-10 w-10"
+        timeoutMs={100}
+      />
+    </div>,
+  );
+  await new Promise((resolve) => setTimeout(resolve, 200));
+  const thumbnail = screen.container.querySelector("img");
+  expect(thumbnail).not.toBeNull();
+  thumbnail!.scrollIntoView();
+  loadedImage(thumbnail!);
+  await expect.poll(() => thumbnail!.className).toContain("opacity-100");
+});

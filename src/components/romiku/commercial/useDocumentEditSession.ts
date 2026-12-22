@@ -1,3 +1,4 @@
+import { nextCommercialPosition } from "./commercialLineDisplay";
 import { normalizeSpecificationDisplay } from "../quotes/normalizeSpecificationDisplay";
 import { editableSignature } from "../updates/editableSnapshot";
 import { useAppDraft } from "../updates/drafts";
@@ -60,38 +61,37 @@ const header = (value: Values) =>
     ],
     numbers,
   );
-const lines = (items: CommercialItem[], normalizeQuoteSpecification = false) =>
-  JSON.stringify(
-    items.map((item) =>
-      editableSignature(
-        normalizeQuoteSpecification
-          ? {
-              ...item,
-              product_snapshot: {
-                ...item.product_snapshot,
-                specification: normalizeSpecificationDisplay(
-                  item.product_snapshot?.specification,
-                ),
-              },
-            }
-          : item,
-        [
-          "sku",
-          "sanity_product_id",
-          "quantity",
-          "unit_price",
-          "unit_price_entered",
-          "source_cny_unit_price",
-          "product_snapshot",
-          "packing_snapshot",
-          "requirement",
-          "customer_code",
-          "notes",
-          "position",
-        ],
-        numbers,
-      ),
-    ),
+const lineSignature = (
+  item: CommercialItem,
+  normalizeQuoteSpecification = false,
+) =>
+  editableSignature(
+    normalizeQuoteSpecification
+      ? {
+          ...item,
+          product_snapshot: {
+            ...item.product_snapshot,
+            specification: normalizeSpecificationDisplay(
+              item.product_snapshot?.specification,
+            ),
+          },
+        }
+      : item,
+    [
+      "sku",
+      "sanity_product_id",
+      "quantity",
+      "unit_price",
+      "unit_price_entered",
+      "source_cny_unit_price",
+      "product_snapshot",
+      "packing_snapshot",
+      "requirement",
+      "customer_code",
+      "notes",
+      "position",
+    ],
+    numbers,
   );
 
 /** Shared client-side transaction for Quote, PI, and Order editors. */
@@ -100,6 +100,7 @@ export function useDocumentEditSession(
   persistedItems: CommercialItem[] | undefined,
   options?: { readyForEdit: boolean; normalizeQuoteSpecification?: boolean },
 ) {
+  const [pasting, setPasting] = useState(false);
   const [editing, setEditing] = useState(false);
   const [savedValues, setSavedValues] = useState<Values>(() => copy(record));
   const [savedItems, setSavedItems] = useState<CommercialItem[]>(() =>
@@ -157,13 +158,28 @@ export function useDocumentEditSession(
     [],
   );
   const normalizeQuoteSpecification = options?.normalizeQuoteSpecification;
+  // Editor patches replace individual line objects. Cache only comparison
+  // strings by object identity, scoped to this session and specification mode.
+  const signature = useMemo(() => {
+    const cache = new WeakMap<CommercialItem, string>();
+    return (item: CommercialItem) => {
+      let value = cache.get(item);
+      if (value === undefined) {
+        value = lineSignature(item, normalizeQuoteSpecification);
+        cache.set(item, value);
+      }
+      return value;
+    };
+  }, [normalizeQuoteSpecification]);
   const dirty = useMemo(
     () =>
       editing &&
       (blankRowsDirty ||
         header(values) !== header(savedValues) ||
-        lines(items, normalizeQuoteSpecification) !==
-          lines(savedItems, normalizeQuoteSpecification)),
+        items.length !== savedItems.length ||
+        items.some(
+          (item, index) => signature(item) !== signature(savedItems[index]),
+        )),
     [
       editing,
       blankRowsDirty,
@@ -171,7 +187,7 @@ export function useDocumentEditSession(
       savedItems,
       savedValues,
       values,
-      normalizeQuoteSpecification,
+      signature,
     ],
   );
   return {
@@ -180,12 +196,22 @@ export function useDocumentEditSession(
     setValues,
     items,
     setItems,
+    appendLines: (lines: CommercialItem[]) =>
+      setItems((current) => {
+        const start = nextCommercialPosition(current, []);
+        return [
+          ...current,
+          ...lines.map((line, i) => ({ ...line, position: start + i })),
+        ];
+      }),
     setBlankRowsDirty,
     savedItems,
     start,
     cancel,
     commit,
-    dirty,
+    dirty: dirty || pasting,
+    pasting,
+    setPasting,
   };
 }
 

@@ -146,7 +146,12 @@ export const ListPagination = ({
             : null}
         </Translate>
       </div>
-      <Pagination className="-w-full -mx-auto">
+      <Pagination
+        className={cn(
+          "-w-full -mx-auto",
+          !hasPreviousPage && !hasNextPage && count === 1 && "ds-single-page",
+        )}
+      >
         <PaginationContent>
           <PaginationItem>
             {hasPreviousPage ? (

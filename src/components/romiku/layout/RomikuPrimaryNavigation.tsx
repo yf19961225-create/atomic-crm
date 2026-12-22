@@ -26,11 +26,12 @@ const RomikuNavigationLink = ({
   icon: Icon,
   label,
   path,
+  startsGroup,
 }: (typeof romikuNavigation)[number]) => {
-  const match = useMatch({ path, end: true });
+  const match = useMatch({ path, end: path === "/" });
 
   return (
-    <SidebarMenuItem>
+    <SidebarMenuItem data-starts-group={startsGroup}>
       <SidebarMenuButton asChild isActive={!!match} tooltip={label}>
         <Link to={path}>
           <Icon />

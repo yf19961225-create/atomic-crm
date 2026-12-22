@@ -76,6 +76,33 @@ describe("SanityCatalogList", () => {
     loadWebsiteImages.mockReset().mockResolvedValue(new Map());
   });
 
+  it("shows the SKU before optional thumbnails resolve", async () => {
+    getPage.mockResolvedValue({ products: [product()] });
+    let finish!: (value: Map<string, string>) => void;
+    loadWebsiteImages.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const screen = await render(
+      <SanityCatalogList
+        catalogSource={{ getPage }}
+        overlayLoader={loadOverlay}
+        imageLoader={loadWebsiteImages}
+        DrawerComponent={FakeDrawer}
+      />,
+    );
+    try {
+      await expect
+        .element(screen.getByText("RMK-100", { exact: true }), {
+          timeout: 1000,
+        })
+        .toBeVisible();
+    } finally {
+      finish(new Map());
+    }
+  });
+
   it("renders the compact procurement columns returned for the catalog page", async () => {
     getPage.mockResolvedValue({ products: [product()] });
 
@@ -571,5 +598,32 @@ describe("SanityCatalogList", () => {
     await expect
       .element(screen.getByRole("cell", { name: /^SKU-0050(?![\w-])/ }))
       .toBeVisible();
+  });
+
+  it("shows the matching SKU before procurement responds", async () => {
+    getPage.mockResolvedValue({ products: [product()] });
+    let release!: (value: Map<string, unknown>) => void;
+    loadOverlay.mockReturnValue(
+      new Promise((resolve) => {
+        release = resolve;
+      }),
+    );
+    const screen = await render(
+      <SanityCatalogList
+        catalogSource={{ getPage }}
+        overlayLoader={loadOverlay}
+        imageLoader={loadWebsiteImages}
+        DrawerComponent={FakeDrawer}
+      />,
+    );
+    await expect
+      .element(screen.getByText("RMK-100", { exact: true }))
+      .toBeVisible();
+    release(
+      new Map([
+        ["sanity-1", { supplierCount: 1, preferredSupplier: "First supplier" }],
+      ]),
+    );
+    await expect.element(screen.getByText("First supplier")).toBeVisible();
   });
 });

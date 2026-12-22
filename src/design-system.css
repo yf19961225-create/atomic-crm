@@ -1,12 +1,12 @@
 /* ROMIKU DS 2.0: shared CRM scope; no business or document-export styles. */
 :root {
-  --ds-canvas: #f5f7fb;
+  --ds-canvas: #f5f5fa;
   --ds-surface: #fff;
-  --ds-ink: #172338;
-  --ds-muted: #59677b;
-  --ds-line: #e2e8f0;
-  --ds-blue: #2455d6;
-  --ds-blue-soft: #edf3ff;
+  --ds-ink: #1b1c32;
+  --ds-muted: #686b85;
+  --ds-line: #e7e7f0;
+  --ds-blue: #6046d9;
+  --ds-blue-soft: #eeeaff;
   --ds-font:
     "Inter Variable", "Noto Sans SC", "PingFang SC", "Microsoft YaHei",
     system-ui, sans-serif;
@@ -18,17 +18,17 @@
   --card-foreground: var(--ds-ink);
   --primary: var(--ds-blue);
   --primary-foreground: #fff;
-  --muted: #f1f4f9;
+  --muted: #f3f2f8;
   --muted-foreground: var(--ds-muted);
   --accent: var(--ds-blue-soft);
-  --accent-foreground: #1e429f;
+  --accent-foreground: #4630ab;
   --border: var(--ds-line);
-  --input: #cbd5e1;
-  --ring: #3b68dc;
-  --sidebar: #fff;
-  --sidebar-foreground: #43516a;
-  --sidebar-accent: var(--ds-blue-soft);
-  --sidebar-accent-foreground: #214abb;
+  --input: #dcddec;
+  --ring: #725bf1;
+  --sidebar: #171729;
+  --sidebar-foreground: #deddf0;
+  --sidebar-accent: #2c2c46;
+  --sidebar-accent-foreground: #fff;
   --sidebar-width: 224px !important;
   font-family: var(--ds-font);
   font-size: 14px;
@@ -37,13 +37,13 @@
   color: var(--ds-ink);
 }
 .romiku-ds #main-content {
-  padding: 24px;
-  max-width: 1600px;
+  padding: 28px clamp(22px, 2.4vw, 40px);
+  max-width: 1650px;
   margin-inline: auto;
 }
 .romiku-ds h1 {
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 30px;
+  line-height: 40px;
   font-weight: 600;
   letter-spacing: -0.025em;
   overflow-wrap: anywhere;
@@ -66,34 +66,10 @@
 .romiku-ds a.underline:hover {
   text-decoration: underline;
 }
-.romiku-ds [data-slot="sidebar-inner"] {
-  border-color: var(--ds-line);
-  box-shadow: none;
-}
-.romiku-ds [data-slot="sidebar-header"] {
-  padding: 20px 12px 16px;
-}
-.romiku-ds [data-slot="sidebar-header"] img {
-  width: 112px;
-  margin-bottom: 8px;
-}
-.romiku-ds [data-slot="sidebar-header"] a {
-  font-size: 13px;
-  letter-spacing: 0.015em;
-}
-.romiku-ds [data-slot="sidebar-menu-button"] {
-  height: 40px;
-  font-size: 13px;
-  border-radius: 8px;
-}
-.romiku-ds [data-slot="sidebar-menu-button"][data-active="true"] {
-  box-shadow: inset 3px 0 var(--ds-blue);
-  font-weight: 600;
-}
 .romiku-ds [data-slot="button"] {
   font-family: inherit;
   font-size: 13px;
-  border-radius: 8px;
+  border-radius: 10px;
   min-height: 36px;
   box-shadow: none;
 }
@@ -107,8 +83,8 @@
   font-family: inherit;
   font-size: 14px;
   line-height: 20px;
-  border-color: #cbd5e1;
-  border-radius: 8px;
+  border-color: #dcddec;
+  border-radius: 10px;
   background-color: #fff;
   color: var(--ds-ink);
 }
@@ -117,7 +93,7 @@
   padding-inline: 10px;
 }
 .romiku-ds :is(input, select, textarea):focus-visible {
-  outline: 2px solid #7d9de8;
+  outline: 2px solid #ada2ff;
   outline-offset: 2px;
   border-color: var(--ds-blue);
 }
@@ -142,7 +118,7 @@
   border: 1px solid #f3c9c5;
   background: #fff5f3;
   padding: 12px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .romiku-ds [role="status"] {
   color: var(--ds-muted);
@@ -164,51 +140,11 @@
   margin-top: 4px;
   font-size: 12px;
 }
-.romiku-ds .ds-workbench [aria-label="业务概览"] {
-  gap: 12px;
-  margin-bottom: 24px;
-}
-.romiku-ds .ds-workbench [aria-label="业务概览"] > button {
-  background: #fff;
-  border: 1px solid var(--ds-line);
-  border-radius: 12px;
-  padding: 16px 18px;
-}
-.romiku-ds .ds-workbench [aria-label="业务概览"] > button:hover {
-  border-color: #9ab2ed;
-  background: #fafcff;
-}
-.romiku-ds .ds-workbench [aria-label="业务概览"] > button > span:last-child {
-  font-size: 28px;
-  line-height: 36px;
-  margin-top: 4px;
-}
 .romiku-ds .ds-task-panel,
 .romiku-ds [aria-label="业务提醒"] > section {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 20px;
-}
-.romiku-ds .ds-task-row {
-  padding-block: 14px;
-}
-.romiku-ds .ds-task-row:hover {
-  background: #fafcff;
-}
-.romiku-ds .ds-task-row p {
-  margin-top: 4px;
-  color: var(--ds-muted);
-  font-size: 12px;
-}
-.romiku-ds .ds-task-row a {
-  font-size: 13px;
-}
-.romiku-ds .ds-task-row a.font-semibold {
-  font-size: 14px;
-  color: var(--ds-ink);
-}
-.romiku-ds [aria-label="业务提醒"] h2 {
-  font-size: 16px;
 }
 .romiku-ds .ds-task-panel > p {
   font-size: 12px;
@@ -219,7 +155,7 @@
   padding: 16px;
   background: #fff;
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
   align-items: end;
   flex-wrap: wrap;
 }
@@ -233,7 +169,7 @@
 }
 .romiku-ds .ds-data-table {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 16px;
   max-width: 100%;
 }
 .romiku-ds .ds-data-table table {
@@ -243,10 +179,10 @@
   font-size: 14px;
 }
 .romiku-ds th:not(.fc th):not([data-slot="calendar"] th) {
-  background: #f8fafc;
+  background: #f7f7fc;
   font-size: 13px;
   font-weight: 600;
-  color: #53627a;
+  color: #494b67;
   line-height: 20px;
   white-space: nowrap;
 }
@@ -261,7 +197,7 @@
   vertical-align: middle;
 }
 .romiku-ds tbody tr:not(.fc tr):hover {
-  background: #f8faff;
+  background: #f8f7ff;
 }
 .romiku-ds .ds-order-list .ds-data-table td:nth-child(2) {
   min-width: 180px;
@@ -284,7 +220,7 @@
 .romiku-ds .ds-order-list .ds-data-table td:nth-child(4) select {
   font-size: 12px;
   min-width: 100px;
-  background: #f8fafc;
+  background: #f7f7fc;
 }
 .romiku-ds .ds-order-create {
   max-width: 880px;
@@ -293,7 +229,7 @@
   background: #fff;
   padding: 24px;
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 .romiku-ds .ds-order-create > p {
   color: var(--ds-muted);
@@ -309,7 +245,7 @@
 }
 .romiku-ds .ds-order-editor [aria-label="单据摘要"] {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 20px;
 }
 .romiku-ds .ds-order-editor [aria-label="单据摘要"] dt {
@@ -322,7 +258,7 @@
 }
 .romiku-ds .ds-order-editor > .rounded {
   background: #fff;
-  border-radius: 12px;
+  border-radius: 16px;
 }
 .romiku-ds .commercial-lines {
   width: 100%;
@@ -335,7 +271,7 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
   border: 1px solid var(--ds-line);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--ds-surface);
 }
 .romiku-ds .romiku-items-table {
@@ -350,6 +286,116 @@
 }
 .romiku-ds .romiku-items-scroll .romiku-items-table th {
   vertical-align: middle;
+}
+@media screen {
+  .commercial-lines .romiku-items-scroll[data-overflow] {
+    isolation: isolate;
+    & td:not([data-frozen]) :is(input, textarea, summary) {
+      scroll-margin-left: var(--frozen-width);
+    }
+    & [data-frozen] {
+      position: sticky;
+      z-index: 2;
+    }
+    & th[data-frozen] {
+      background: #f7f7fc;
+    }
+    & td[data-frozen] {
+      background: white;
+      box-shadow: 0 1px var(--ds-line);
+    }
+    & tr:where(:hover) td[data-frozen] {
+      background: #f8f7ff;
+    }
+    & [data-frozen="edge"]::after {
+      content: "";
+      position: absolute;
+      inset: 0 -7px 0 auto;
+      width: 7px;
+      pointer-events: none;
+      border-left: 1px solid var(--ds-line);
+      background: linear-gradient(to right, #2220440d, transparent);
+    }
+    & td:has(details[open]) {
+      z-index: 4;
+    }
+  }
+  /* Paint the cells themselves so the frozen columns stay opaque on scroll. */
+  .commercial-lines:not(.commercial-lines-readonly)
+    .romiku-items-table
+    > tbody
+    > tr:has(:is(input, textarea, select):focus)
+    > td {
+    background-color: #eae7ff;
+    box-shadow:
+      inset 0 1px #c5bbff,
+      inset 0 -1px #c5bbff;
+    &:first-child {
+      background-image: linear-gradient(var(--ds-blue), var(--ds-blue));
+      background-size: 4px 100%;
+      background-repeat: no-repeat;
+    }
+  }
+  /* Show the full name at rest without changing the single-line editor. */
+  .romiku-ds
+    .commercial-lines
+    .romiku-items-scroll[data-overflow]
+    .line-product-name:not([data-name=""]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    & input {
+      grid-area: 1/1;
+      height: 100%;
+    }
+    &::after {
+      content: attr(data-name);
+      grid-area: 1/1;
+      align-self: center;
+      padding: 5px 6px;
+      font-size: 13px;
+      line-height: 18px;
+      overflow-wrap: anywhere;
+      pointer-events: none;
+      z-index: 1;
+    }
+    &:focus-within::after {
+      visibility: hidden;
+    }
+    & input:not(:focus) {
+      -webkit-text-fill-color: transparent;
+    }
+  }
+  .romiku-ds .commercial-lines .romiku-items-scroll[data-stacked] {
+    & .romiku-items-table [data-frozen] {
+      padding-inline: 4px;
+      font-size: 12px;
+    }
+    & [data-frozen=""] {
+      text-align: center;
+      & > span {
+        display: block;
+      }
+    }
+    & td[data-frozen="edge"] > .flex {
+      margin-top: 4px;
+    }
+    & [data-frozen] input {
+      font-size: 13px;
+    }
+  }
+  .romiku-ds .commercial-lines thead[data-pinned] {
+    position: relative;
+    z-index: 9;
+    background: #f7f7fc;
+    box-shadow:
+      0 1px 0 var(--ds-line),
+      0 5px 10px #23204712;
+  }
+}
+@media print {
+  .romiku-ds .commercial-lines thead {
+    translate: none !important;
+  }
 }
 .romiku-ds
   .romiku-items-scroll
@@ -370,9 +416,9 @@
   padding: 6px 8px;
 }
 .romiku-ds [data-slot="tabs-list"] {
-  background: #eaf0f7;
+  background: #eeedf6;
   padding: 4px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .romiku-ds [data-slot="tabs-trigger"] {
   font-size: 13px;
@@ -390,7 +436,7 @@ body:has(.romiku-ds)
   background: #fff;
   color: var(--ds-ink);
   border-color: var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 @media (max-width: 767px) {
   .romiku-ds #main-content {
@@ -426,9 +472,6 @@ body:has(.romiku-ds)
     min-width: 0;
     max-width: 100%;
   }
-  .romiku-ds .ds-workbench [aria-label="业务概览"] > button {
-    padding: 12px;
-  }
   .romiku-ds .ds-order-create form {
     padding: 16px;
   }
@@ -456,7 +499,7 @@ body:has(.romiku-ds)
   :is(.ds-surface, .ds-production-group, .ds-table-scroll, .ds-resource-table) {
   background: var(--ds-surface);
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
   min-width: 0;
   max-width: 100%;
 }
@@ -477,14 +520,14 @@ body:has(.romiku-ds)
   overflow-wrap: anywhere;
 }
 .romiku-ds .ds-resource-title {
-  font-size: 24px;
-  line-height: 32px;
+  font-size: 30px;
+  line-height: 40px;
   font-weight: 600;
 }
 .romiku-ds .ds-resource-filters:has(input) {
   padding: 12px 16px;
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
   background: var(--ds-surface);
 }
 .romiku-ds .ds-resource-filters form {
@@ -502,13 +545,13 @@ body:has(.romiku-ds)
 .romiku-ds .ds-form-page:not([data-slot="card"]) > form {
   background: var(--ds-surface);
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 20px;
   min-width: 0;
 }
 .romiku-ds [data-slot="card"] {
   border-color: var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow: none;
 }
 .romiku-ds [data-slot="card-title"] {
@@ -523,7 +566,7 @@ body:has(.romiku-ds)
 .romiku-ds [data-slot="select-trigger"] {
   font-size: 14px;
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 .romiku-ds [data-slot="tabs-list"] {
   max-width: 100%;
@@ -558,13 +601,13 @@ body:has(.romiku-ds)
   --fc-border-color: var(--ds-line);
   --fc-button-bg-color: var(--ds-blue);
   --fc-button-border-color: var(--ds-blue);
-  --fc-button-hover-bg-color: #1e429f;
+  --fc-button-hover-bg-color: #4630ab;
   --fc-button-active-bg-color: #17357e;
-  --fc-today-bg-color: #edf3ff;
+  --fc-today-bg-color: #eeeaff;
   background: white;
   padding: 16px;
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
   font-size: 13px;
 }
 .romiku-ds .ds-calendar .fc-toolbar {
@@ -612,14 +655,14 @@ body:has(.romiku-ds)
   :is(input, textarea, select, [data-slot="select-trigger"]) {
   font-family: var(--ds-font);
   font-size: 14px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 body:has(.romiku-ds)
   :is(.ds-detail-drawer, [data-slot="dialog-content"])
   [data-slot="button"] {
   font-size: 13px;
   min-height: 36px;
-  border-radius: 8px;
+  border-radius: 10px;
 }
 body:has(.romiku-ds) .ds-detail-drawer :is(dl, dd, form, [role="tabpanel"]) {
   min-width: 0;
@@ -636,7 +679,7 @@ body:has(.romiku-ds) .ds-detail-drawer .ds-table-scroll {
   max-width: 100%;
   overflow-x: auto;
   border: 1px solid var(--ds-line);
-  border-radius: 8px;
+  border-radius: 10px;
 }
 body:has(.romiku-ds) .ds-detail-drawer .ds-table-scroll table {
   min-width: 720px;
@@ -646,7 +689,7 @@ body:has(.romiku-ds) .ds-detail-drawer :is(th, td) {
   vertical-align: top;
 }
 body:has(.romiku-ds) .ds-detail-drawer th {
-  background: #f8fafc;
+  background: #f7f7fc;
   font-size: 13px;
 }
 @media (max-width: 767px) {
@@ -692,7 +735,7 @@ body:has(.romiku-ds) .ds-detail-drawer th {
   white-space: nowrap;
   font-size: 12px;
 }
-.romiku-ds .ds-search-input > label {
+.romiku-ds .ds-search-input > .ds-search-field {
   display: grid;
   gap: 4px;
   flex: 1;
@@ -725,12 +768,11 @@ body:has(.romiku-ds) .ds-detail-drawer th {
   font-variant-numeric: tabular-nums;
 }
 .romiku-ds .ds-production > .ds-search-input,
-.romiku-ds .ds-search > .ds-search-input,
-.romiku-ds .ds-catalog > .ds-search-input {
+.romiku-ds .ds-search > .ds-search-input {
   padding: 14px 16px;
   background: #fff;
   border: 1px solid var(--ds-line);
-  border-radius: 12px;
+  border-radius: 16px;
 }
 
 /* Preserve the packing grid’s 17-column editing surface within its scrollport. */
@@ -769,7 +811,7 @@ body:has(.romiku-ds) .ds-detail-drawer th {
 }
 [data-status-tone="blue"] {
   --tone-bg: #e6efff;
-  --tone-fg: #2455d6;
+  --tone-fg: #6046d9;
 }
 [data-status-tone="purple"] {
   --tone-bg: #efeaff;
@@ -877,7 +919,7 @@ body:has(.romiku-ds) .ds-detail-drawer th {
   .ds-mobile-cards tr:has(td[data-select]) {
     padding-left: 40px;
   }
-  .romiku-ds .ds-data-table table.ds-mobile-cards {
+  .romiku-ds :is(.ds-data-table, .ds-table-scroll) table.ds-mobile-cards {
     min-width: 0;
   }
   .ds-mobile-cards td {

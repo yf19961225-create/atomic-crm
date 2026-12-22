@@ -1,3 +1,4 @@
+import { ChevronDown, ChevronUp, ChevronsUpDown } from "lucide-react";
 import type { ListSort } from "./useListParams";
 
 /** Clickable column title; the arrow shows the active sort direction. */
@@ -16,6 +17,11 @@ export function SortHeader({
 }) {
   if (disabled) return <>{label}</>;
   const active = sort.field === field;
+  const Icon = !active
+    ? ChevronsUpDown
+    : sort.order === "ASC"
+      ? ChevronUp
+      : ChevronDown;
   return (
     <button
       type="button"
@@ -25,9 +31,7 @@ export function SortHeader({
       onClick={() => onSort(field)}
     >
       {label}
-      <span data-arrow aria-hidden>
-        {active ? (sort.order === "ASC" ? "▲" : "▼") : "↕"}
-      </span>
+      <Icon data-arrow aria-hidden size={14} />
     </button>
   );
 }

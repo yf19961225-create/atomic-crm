@@ -1,3 +1,4 @@
+import { InquiryPage } from "../inquiries/InquiryPage";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render } from "vitest-browser-react";
 import { CoreAdminContext } from "ra-core";
@@ -223,9 +224,13 @@ describe("independent ROMIKU workflows", () => {
 
   it("keeps submitted inquiry items and raw values immutable when handling and following up", async () => {
     const before = seed();
-    const { screen, provider } = await setup(
-      "/website-inquiries?record=in-1",
-      before,
+    const provider = fakeRestDataProvider(before);
+    const screen = await render(
+      <MemoryRouter initialEntries={["/?record=in-1"]}>
+        <CoreAdminContext dataProvider={provider}>
+          <InquiryPage />
+        </CoreAdminContext>
+      </MemoryRouter>,
     );
     await screen.getByRole("tab", { name: "原始提交" }).click();
     await expect
@@ -274,7 +279,7 @@ describe("independent ROMIKU workflows", () => {
     ).toEqual([]);
   });
 
-  it("manually creates a customer and links source history without moving the source", async () => {
+  it("creates a customer and shows existing source history read-only", async () => {
     const { screen, provider } = await setup("/formal-customers");
     await screen.getByRole("button", { name: "新建正式客户" }).click();
     await screen
@@ -311,16 +316,24 @@ describe("independent ROMIKU workflows", () => {
     expect(
       (await provider.getList("romiku_customer_contacts", list)).data,
     ).toHaveLength(2);
+    await provider.update("romiku_website_inquiries", {
+      id: "in-1",
+      previousData: seed().romiku_website_inquiries[0],
+      data: { formal_customer_id: customer.id },
+    });
+    const update = vi.spyOn(provider, "update");
     await screen.getByRole("tab", { name: "来源历史" }).click();
-    await screen
-      .getByLabelText("要关联的网站询盘", { exact: true })
-      .selectOptions("in-1");
-    await screen
-      .getByRole("button", { name: "关联所选询盘", exact: true })
-      .click();
+    await expect.element(screen.getByText("WI-001 · Ana")).toBeVisible();
     await expect
-      .element(screen.getByRole("link", { name: "WI-001 · Ana" }))
+      .element(screen.getByRole("link", { name: "打开来源外贸开发公司" }))
       .toBeVisible();
+    expect(
+      document.querySelector(
+        'a[href*="website-inquiries"],select[aria-label="要关联的网站询盘"]',
+      ),
+    ).toBeNull();
+    expect(document.body.textContent).not.toContain("关联所选询盘");
+    expect(update).not.toHaveBeenCalled();
     expect(
       (await provider.getOne("romiku_website_inquiries", { id: "in-1" })).data,
     ).toEqual({

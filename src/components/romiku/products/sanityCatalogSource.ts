@@ -89,3 +89,44 @@ export const createSanityCatalogSource = () => ({
     );
   },
 });
+
+// Keep each GET within both the endpoint's row cap and a bounded URL length.
+// Match whole SKUs; partial search ranking must not link a different product.
+export async function lookupCatalogSkus(skus: string[]) {
+  const chunks: string[] = [];
+  let params = new URLSearchParams();
+  for (const key of new Set(skus.map((s) => s.trim().toUpperCase()))) {
+    if (!key || key.length > 200) continue;
+    const pair = new URLSearchParams({ sku: key });
+    if (
+      params.size >= catalogPageSize ||
+      params.toString().length + pair.toString().length > 3500
+    ) {
+      chunks.push(params.toString());
+      params = new URLSearchParams();
+    }
+    params.append("sku", key);
+  }
+  if (params.size) chunks.push(params.toString());
+  const matches = new Map<string, SanityCatalogProduct | null>();
+  const read = async (chunk: string) => {
+    const response = await fetch("/api/product-catalog?" + chunk, {
+      signal: AbortSignal.timeout(15000),
+    });
+    if (!response.ok) throw new Error("产品目录查询失败");
+    const { result } = (await response.json()) as {
+      result: SanityCatalogRecord[];
+    };
+    if (!Array.isArray(result)) throw new Error("产品目录返回异常");
+    return result;
+  };
+  for (let i = 0; i < chunks.length; i += 4) {
+    const results = await Promise.all(chunks.slice(i, i + 4).map(read));
+    for (const record of results.flat()) {
+      const key = record.sku?.trim().toUpperCase();
+      if (!key || !record._id || record.isPublished === false) continue;
+      matches.set(key, matches.has(key) ? null : map(record));
+    }
+  }
+  return matches;
+}

@@ -1,3 +1,8 @@
+import { useListParams } from "../shared/useListParams";
+import {
+  useDocumentBackLink,
+  useDocumentListPosition,
+} from "../commercial/useDocumentListPosition";
 import { ProductLanguageSelector } from "../commercial/ProductLanguageSelector";
 import { documentLanguage } from "../commercial/productLanguage";
 import { AtomicSaveRecovery } from "../commercial/AtomicSaveRecovery";
@@ -18,9 +23,8 @@ import { SearchInput } from "../search/SearchInput";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { useDataProvider, useGetList, useGetOne, type RaRecord } from "ra-core";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import {
-  documentSnapshotQuery,
   useDocumentPrefetch,
   useParallelDocumentSnapshot,
 } from "../commercial/documentPrefetch";
@@ -44,7 +48,6 @@ import {
   useQuoteMargins,
 } from "./QuoteInsights";
 import { normalizeQuoteExportModel } from "./quoteExportModel";
-import { renderQuoteXlsx } from "./quoteXlsxRenderer";
 import { CommercialLineItemsTable } from "../commercial/CommercialLineItemsTable";
 import { DocumentFinancialSummary } from "../commercial/DocumentFinancialSummary";
 import { DocumentHeaderSummary } from "../commercial/DocumentHeaderSummary";
@@ -82,12 +85,7 @@ function SourceLinks({
             inquiryId={String(record.source_website_inquiry_id)}
           />
         ) : (
-          <Link
-            className="underline"
-            to={`/website-inquiries?record=${encodeURIComponent(record.source_website_inquiry_id)}`}
-          >
-            网站询盘
-          </Link>
+          <span className="text-muted-foreground">历史来源</span>
         ))}
       {record.outbound_company_id && (
         <Link
@@ -113,10 +111,15 @@ function SourceLinks({
 }
 export function QuoteList() {
   const prefetch = useDocumentPrefetch("quote", "romiku_quotes");
-  const [page, setPage] = useState(1);
-  const [status, setStatus] = useState("");
-  const [searchInput, setSearchInput] = useState("");
-  const [committedSearch, setCommittedSearch] = useState("");
+  const {
+    page,
+    setPage,
+    status,
+    setStatus,
+    search: committedSearch,
+    setSearch: setCommittedSearch,
+  } = useListParams({ field: "created_at", order: "DESC" });
+  const [searchInput, setSearchInput] = useState(committedSearch);
   const searchResult = useModuleSearch(
     "quote",
     "romiku_quote_totals",
@@ -149,6 +152,7 @@ export function QuoteList() {
     : ordinary.isFetching;
   const error = searchResult.active ? searchResult.error : ordinary.error;
   const refetch = searchResult.active ? searchResult.refetch : ordinary.refetch;
+  const listPosition = useDocumentListPosition(!isPending && !!data.length);
   const selection = usePageSelection(
     data,
     JSON.stringify([page, committedSearch, status]),
@@ -179,12 +183,10 @@ export function QuoteList() {
           onSubmit={(next) => {
             if (next === committedSearch && page === 1) void refetch();
             setCommittedSearch(next);
-            setPage(1);
           }}
           onClear={() => {
             setSearchInput("");
             setCommittedSearch("");
-            setPage(1);
           }}
           busy={isFetching}
         />
@@ -195,7 +197,6 @@ export function QuoteList() {
             value={status}
             onChange={(event) => {
               setStatus(event.target.value);
-              setPage(1);
             }}
           >
             <option value="">全部状态</option>
@@ -256,6 +257,7 @@ export function QuoteList() {
                   <Link
                     className="font-medium underline"
                     to={`/quotes/${record.id}`}
+                    {...listPosition}
                     onPointerEnter={() => prefetch(record.id)}
                     onFocus={() => prefetch(record.id)}
                   >
@@ -306,7 +308,7 @@ export function QuoteList() {
           <p className="p-6 text-center">未找到报价单。</p>
         )}
       </div>
-      <div className="flex items-center gap-3">
+      <div className="ds-pagination flex items-center gap-3">
         <Button
           variant="outline"
           disabled={page === 1}
@@ -332,7 +334,7 @@ export function QuoteList() {
 }
 export function QuoteDetail() {
   const { id = "" } = useParams();
-  useParallelDocumentSnapshot("quote", id);
+  const snapshot = useParallelDocumentSnapshot("quote", id);
   const { data, isPending, isSuccess, isFetching, error, refetch } = useGetOne(
     "romiku_quotes",
     {
@@ -359,6 +361,7 @@ export function QuoteDetail() {
     <QuoteEditor
       key={id}
       record={data}
+      snapshot={snapshot}
       onSaved={refetch}
       headerReady={isSuccess && !isFetching && !error}
       headerError={!!error}
@@ -400,11 +403,13 @@ const termsFields: Field[] = [
 ];
 function QuoteEditor({
   record: initialRecord,
+  snapshot,
   onSaved,
   headerReady,
   headerError,
 }: {
   record: RaRecord;
+  snapshot: ReturnType<typeof useParallelDocumentSnapshot>;
   onSaved: () => Promise<unknown>;
   headerReady: boolean;
   headerError: boolean;
@@ -414,9 +419,6 @@ function QuoteEditor({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  const snapshot = useQuery({
-    ...documentSnapshotQuery(provider, "quote", String(initialRecord.id)),
-  });
   const record = (snapshot.data?.header ?? initialRecord) as RaRecord;
   const items = {
     ...snapshot,
@@ -474,10 +476,10 @@ function QuoteEditor({
   const [recoveredSave, setRecoveredSave] = useState<DocumentSnapshot | null>(
     null,
   );
-  const draftSignature = JSON.stringify([session.values, session.items]);
+  const draftSignature = () => JSON.stringify([session.values, session.items]);
   const save = async () => {
-    if (savePending.current || recoveredSave) return;
-    submittedDraft.current ??= draftSignature;
+    if (savePending.current || recoveredSave || session.pasting) return;
+    submittedDraft.current ??= draftSignature();
     savePending.current = true;
     setBusy(true);
     setMessage("");
@@ -493,7 +495,9 @@ function QuoteEditor({
       cache.setQueryData(["document-snapshot", "quote", record.id], result);
       session.commit(result.header, result.items as CommercialItem[]);
       submittedDraft.current = null;
-      await Promise.allSettled([onSaved(), cache.invalidateQueries()]);
+      // The RPC returned the committed header and lines. Refresh active views
+      // (including the header) once, without blocking feedback on unrelated reads.
+      void cache.invalidateQueries();
       setMessage("报价单已保存。");
     } catch (cause) {
       setFailed(true);
@@ -521,6 +525,7 @@ function QuoteEditor({
           ? websiteQuoteTemplateUrl
           : quoteTemplateUrl,
       ).then((response) => response.arrayBuffer());
+      const { renderQuoteXlsx } = await import("./quoteXlsxRenderer");
       const xlsx = await renderQuoteXlsx(model, template);
       download(
         xlsx,
@@ -532,6 +537,7 @@ function QuoteEditor({
       setMessage(errorMessage(cause));
     }
   };
+  const back = useDocumentBackLink("/quotes");
   const margins = useQuoteMargins(
     { ...record, ...session.values },
     session.items,
@@ -540,7 +546,7 @@ function QuoteEditor({
     <section className="ds-order-editor ds-page space-y-4">
       <AtomicSaveRecovery kind="quote" documentId={String(record.id)} />
       <Link
-        to="/quotes"
+        {...back}
         className="underline"
         onClick={(event) => {
           if (confirmDiscard()) return;
@@ -560,7 +566,7 @@ function QuoteEditor({
               <div className="flex gap-2">
                 <Button
                   type="button"
-                  disabled={busy || !!recoveredSave}
+                  disabled={busy || session.pasting || !!recoveredSave}
                   onClick={() => void save()}
                 >
                   保存
@@ -568,7 +574,7 @@ function QuoteEditor({
                 <Button
                   type="button"
                   variant="outline"
-                  disabled={busy}
+                  disabled={busy || session.pasting}
                   onClick={session.cancel}
                 >
                   取消
@@ -686,7 +692,11 @@ function QuoteEditor({
           <TabsTrigger value="buyer">采购方与详情</TabsTrigger>
           <TabsTrigger value="terms">条款与费用</TabsTrigger>
         </TabsList>
-        <TabsContent value="items">
+        <TabsContent
+          forceMount
+          value="items"
+          className="data-[state=inactive]:hidden"
+        >
           {items.data && (
             <CommercialLineItemsTable
               kind="quote"
@@ -705,6 +715,8 @@ function QuoteEditor({
               onChanged={items.refetch}
               editable={session.editing}
               onItemsChange={session.setItems}
+              onPasteBusy={session.setPasting}
+              onAppendLines={session.appendLines}
               onBlankRowsDirtyChange={session.setBlankRowsDirty}
               focusBlankOnEdit={focusNewLine}
             />
@@ -761,7 +773,7 @@ function QuoteEditor({
                       ["document-snapshot", "quote", record.id],
                       result,
                     );
-                    if (submittedDraft.current === draftSignature) {
+                    if (submittedDraft.current === draftSignature()) {
                       session.commit(
                         result.header,
                         result.items as CommercialItem[],

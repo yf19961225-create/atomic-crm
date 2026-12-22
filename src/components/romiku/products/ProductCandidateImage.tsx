@@ -56,6 +56,7 @@ const CandidateImage = ({
   const mounted = useRef(true);
   const currentUrl = useRef(url);
   currentUrl.current = url;
+  const image = useRef<HTMLImageElement>(null);
   const startedAt = useRef(Date.now());
   const loaded = !!url && loadedUrl === url;
   const source = url === websiteUrl ? "website" : "sanity";
@@ -74,8 +75,35 @@ const CandidateImage = ({
   }, [sku, source, url]);
   useEffect(() => {
     if (!url || loaded) return;
-    startedAt.current = Date.now();
-    const timer = setTimeout(fail, timeoutMs);
+    // The browser can postpone a lazy request until the user scrolls.
+    // Start its fallback timer only as the thumbnail approaches the viewport.
+    const node = image.current;
+    let timer: ReturnType<typeof setTimeout>;
+    const start = () => {
+      startedAt.current = Date.now();
+      timer = setTimeout(fail, timeoutMs);
+    };
+    if (
+      node &&
+      typeof IntersectionObserver !== "undefined" &&
+      node.getBoundingClientRect().top > window.innerHeight + 400
+    ) {
+      const observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer.disconnect();
+            start();
+          }
+        },
+        { rootMargin: "400px" },
+      );
+      observer.observe(node);
+      return () => {
+        observer.disconnect();
+        clearTimeout(timer);
+      };
+    }
+    start();
     return () => clearTimeout(timer);
   }, [url, loaded, fail, timeoutMs]);
   useEffect(() => {
@@ -98,7 +126,8 @@ const CandidateImage = ({
     )
   ) : (
     <span
-      className={`relative inline-block overflow-hidden ${sizeClassName}`}
+      aria-busy={!loaded}
+      className={`relative inline-block overflow-hidden ${sizeClassName} ${loaded ? "" : "bg-muted"}`}
       style={
         sizePx == null
           ? undefined
@@ -110,11 +139,11 @@ const CandidateImage = ({
             }
       }
     >
-      {!loaded && (
-        <span className="absolute inset-0 bg-muted" aria-label="图片加载中" />
-      )}
       <img
         key={url}
+        ref={image}
+        loading="lazy"
+        decoding="async"
         className={`h-full w-full object-cover ${loaded ? "opacity-100" : "opacity-0"}`}
         style={{
           width: sizePx ?? "100%",
