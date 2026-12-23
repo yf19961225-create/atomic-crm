@@ -4,9 +4,12 @@ import type { OrderExportModel } from "./orderExportModel.js";
 
 // The fixed template keeps the product header at row 9; item rows begin at 10.
 const PRODUCT_START = 10,
-  TEMPLATE_DYNAMIC_ROWS = 18;
+  TEMPLATE_SUMMARY = 29,
+  TEMPLATE_LAST_ROW = 42;
 const FALLBACK_PRODUCT_ROW_HEIGHT = 65;
-const IMAGE_PADDING = 5;
+// WPS may paint a small strip of the next drawing below a page break.
+const DOCUMENT_IMAGE_PADDING = 14;
+const TEMPLATE_IMAGE_PADDING = 5;
 const EMUS_PER_PIXEL = 9_525;
 const columnWidthPixels = (width: number) =>
   Math.floor(((256 * width + Math.floor(128 / 7)) / 256) * 7);
@@ -75,18 +78,104 @@ export const clearResidualDynamicMerges = (
   for (const [master, merge] of Object.entries(merges))
     if (merge.top <= lastRow && merge.bottom >= firstRow) delete merges[master];
 };
-const clearTemplateDynamicMerges = (sheet: ExcelJS.Worksheet) =>
-  [
-    "A14:E14",
-    "G14:I14",
-    "A15:I15",
-    "A16:I16",
-    "A17:I17",
-    "A18:I18",
-    "A19:J19",
-    ...Array.from({ length: 8 }, (_, i) => `B${20 + i}:C${20 + i}`),
-    ...Array.from({ length: 8 }, (_, i) => `D${20 + i}:J${20 + i}`),
-  ].forEach((range) => unmerge(sheet, range));
+// WPS does not auto-fit wrapped text in merged cells. Estimate in points,
+// keeping the template height as a floor and the XLSX row limit as a ceiling.
+function fitDocumentRows(sheet: ExcelJS.Worksheet, headerRow: number) {
+  const columns = sheet.columnCount;
+  sheet.eachRow((row, index) => {
+    if (index < 3 || index === headerRow) return;
+    row.eachCell((cell, col) => {
+      if (cell.master !== cell) return;
+      let end = col;
+      if (cell.isMerged) {
+        while (end < columns && row.getCell(end + 1).master === cell) end++;
+        // ExcelJS copies the leftmost cell's border across a new merge.
+        if (index > headerRow) {
+          const edge = { style: "thin" } as const;
+          cell.border = {
+            left: edge,
+            right: edge,
+            top: edge,
+            bottom: edge,
+            ...cell.border,
+          };
+        }
+      }
+      const size = cell.font?.size ?? 11;
+      let width = 0;
+      for (let j = col; j <= end; j++)
+        width += columnWidthPixels(sheet.getColumn(j).width ?? 8.43) * 0.75;
+      if (typeof cell.value === "number") {
+        const extra = /[¥$]/.test(cell.numFmt ?? "") ? 5 : 0;
+        if ((cell.text.length + extra) * size * 0.58 > width - 6)
+          cell.alignment = {
+            ...cell.alignment,
+            wrapText: false,
+            shrinkToFit: true,
+          };
+        return;
+      }
+      if (
+        typeof cell.value !== "string" ||
+        !cell.value ||
+        !cell.alignment?.wrapText
+      )
+        return;
+      const lines = cell.value.split(/\r?\n/).reduce((count, line) => {
+        let em = 0;
+        for (const char of line) em += char.codePointAt(0)! > 255 ? 1 : 0.56;
+        return (
+          count + Math.max(1, Math.ceil((em * size) / Math.max(1, width - 6)))
+        );
+      }, 0);
+      if (lines < 2) return;
+      const required = Math.ceil(lines * size * (lines <= 3 ? 1.23 : 1.5) + 2);
+      if (required > (row.height ?? 0)) {
+        row.height = Math.min(409, required);
+        if (required > 409)
+          cell.font = {
+            ...cell.font,
+            size: Math.max(1, Math.floor(404 / (lines * 1.5))),
+          };
+      }
+    });
+  });
+}
+
+// Only repeat the product headings. WPS otherwise inherits a fixed scale or
+// fits the entire document vertically, even for hundreds of products.
+export function configureDocumentPrint(
+  sheet: ExcelJS.Worksheet,
+  headerRow: number,
+) {
+  fitDocumentRows(sheet, headerRow);
+  sheet.pageSetup = {
+    printArea: sheet.pageSetup.printArea,
+    printTitlesRow: `${headerRow}:${headerRow}`,
+    paperSize: 9,
+    orientation: "portrait",
+    fitToPage: true,
+    fitToWidth: 1,
+    fitToHeight: 0,
+    horizontalCentered: true,
+    verticalCentered: false,
+    margins: {
+      left: 0.25,
+      right: 0.25,
+      top: 0.25,
+      bottom: 0.25,
+      header: 0.1,
+      footer: 0.1,
+    },
+  };
+  sheet.views = [
+    {
+      state: "normal",
+      activeCell: "A1",
+      zoomScale: sheet.views[0]?.zoomScale ?? 85,
+    },
+  ];
+}
 export const formatDate = (value: string) => {
   const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value);
   return match ? `${match[1]}.${Number(match[2])}.${Number(match[3])}` : value;
@@ -284,11 +373,12 @@ const packageProductAnchor = (
   shapeId: number,
   productIndex: number,
   worksheetXml: string,
+  padding: number,
 ) => {
   const cellWidth = photoColumnWidth;
   const cellHeight = rowHeightPoints(worksheetXml, image.row) * (96 / 72);
-  const availableWidth = Math.max(1, cellWidth - IMAGE_PADDING * 2);
-  const availableHeight = Math.max(1, cellHeight - IMAGE_PADDING * 2);
+  const availableWidth = Math.max(1, cellWidth - padding * 2);
+  const availableHeight = Math.max(1, cellHeight - padding * 2);
   const scale = Math.min(
     availableWidth / image.width,
     availableHeight / image.height,
@@ -300,11 +390,11 @@ const packageProductAnchor = (
   const cellWidthEmu = Math.floor(cellWidth * EMUS_PER_PIXEL);
   const cellHeightEmu = Math.floor(cellHeight * EMUS_PER_PIXEL);
   const colOffEmu = Math.max(
-    IMAGE_PADDING * EMUS_PER_PIXEL,
+    padding * EMUS_PER_PIXEL,
     Math.floor((cellWidthEmu - widthEmu) / 2),
   );
   const rowOffEmu = Math.max(
-    IMAGE_PADDING * EMUS_PER_PIXEL,
+    padding * EMUS_PER_PIXEL,
     Math.floor((cellHeightEmu - heightEmu) / 2),
   );
   return `<xdr:oneCellAnchor><xdr:from><xdr:col>${image.column ?? 3}</xdr:col><xdr:colOff>${colOffEmu}</xdr:colOff><xdr:row>${image.row - 1}</xdr:row><xdr:rowOff>${rowOffEmu}</xdr:rowOff></xdr:from><xdr:ext cx="${widthEmu}" cy="${heightEmu}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="${shapeId}" name="Product image ${productIndex}"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId${relationshipId}"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${widthEmu}" cy="${heightEmu}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>`;
@@ -319,8 +409,7 @@ export async function preserveTemplatePackage(
   template: ArrayBuffer,
   rendered: ArrayBuffer,
   productImages: PreparedProductImage[],
-  worksheetName: string,
-  printTitleLastRow: number,
+  printMode: "template" | "document",
 ): Promise<ArrayBuffer> {
   const [source, output] = await Promise.all([
     JSZip.loadAsync(template),
@@ -374,6 +463,9 @@ export async function preserveTemplatePackage(
       firstShapeId + index,
       index + 1,
       outputWorksheet,
+      printMode === "document"
+        ? DOCUMENT_IMAGE_PADDING
+        : TEMPLATE_IMAGE_PADDING,
     ),
   );
   if (sourceDrawing)
@@ -456,43 +548,33 @@ export async function preserveTemplatePackage(
     );
   if (contentTypes) output.file(contentTypesPath, contentTypes);
 
-  const sourceMargins = sourceWorksheet.match(/<pageMargins\b[^>]*\/>/)?.[0];
-  const sourceSetup = sourceWorksheet.match(/<pageSetup\b[^>]*\/>/)?.[0];
-  const sourceSheetPr = sourceWorksheet.match(
-    /<sheetPr\b[^>]*(?:\/>|>[\s\S]*?<\/sheetPr>)/,
-  )?.[0];
-  const sourceSheetViews = sourceWorksheet.match(
-    /<sheetViews\b[^>]*>[\s\S]*?<\/sheetViews>/,
-  )?.[0];
-  const sourcePrintOptions = sourceWorksheet.match(
-    /<printOptions\b[^>]*\/>/,
-  )?.[0];
-  if (outputWorksheet && sourceMargins && sourceSetup) {
-    const preservedWorksheet = (await textPart(output, worksheetPath))
-      .replace(/<pageMargins\b[^>]*\/>/, sourceMargins)
-      .replace(/<pageSetup\b[^>]*\/>/, sourceSetup)
-      .replace(
-        /<sheetPr\b[^>]*(?:\/>|>[\s\S]*?<\/sheetPr>)/,
-        sourceSheetPr || "",
-      )
-      .replace(
-        /<sheetViews\b[^>]*>[\s\S]*?<\/sheetViews>/,
-        sourceSheetViews || "",
-      )
-      .replace(/<printOptions\b[^>]*\/>/, sourcePrintOptions || "");
-    output.file(worksheetPath, preservedWorksheet);
-  }
-  const workbookPath = "xl/workbook.xml";
-  const workbookXml = await textPart(output, workbookPath);
-  const printTitles = `<definedName name="_xlnm.Print_Titles" localSheetId="0">&apos;${worksheetName}&apos;!$1:$${printTitleLastRow}</definedName>`;
-  if (workbookXml && printTitleLastRow > 0) {
-    const withPrintTitles = workbookXml.includes('name="_xlnm.Print_Titles"')
-      ? workbookXml.replace(
-          /<definedName name="_xlnm\.Print_Titles"[^>]*>[^<]*<\/definedName>/,
-          printTitles,
+  if (printMode === "template") {
+    const sourceMargins = sourceWorksheet.match(/<pageMargins\b[^>]*\/>/)?.[0];
+    const sourceSetup = sourceWorksheet.match(/<pageSetup\b[^>]*\/>/)?.[0];
+    const sourceSheetPr = sourceWorksheet.match(
+      /<sheetPr\b[^>]*(?:\/>|>[\s\S]*?<\/sheetPr>)/,
+    )?.[0];
+    const sourceSheetViews = sourceWorksheet.match(
+      /<sheetViews\b[^>]*>[\s\S]*?<\/sheetViews>/,
+    )?.[0];
+    const sourcePrintOptions = sourceWorksheet.match(
+      /<printOptions\b[^>]*\/>/,
+    )?.[0];
+    if (outputWorksheet && sourceMargins && sourceSetup) {
+      const preservedWorksheet = (await textPart(output, worksheetPath))
+        .replace(/<pageMargins\b[^>]*\/>/, sourceMargins)
+        .replace(/<pageSetup\b[^>]*\/>/, sourceSetup)
+        .replace(
+          /<sheetPr\b[^>]*(?:\/>|>[\s\S]*?<\/sheetPr>)/,
+          sourceSheetPr || "",
         )
-      : workbookXml.replace("</definedNames>", `${printTitles}</definedNames>`);
-    output.file(workbookPath, withPrintTitles);
+        .replace(
+          /<sheetViews\b[^>]*>[\s\S]*?<\/sheetViews>/,
+          sourceSheetViews || "",
+        )
+        .replace(/<printOptions\b[^>]*\/>/, sourcePrintOptions || "");
+      output.file(worksheetPath, preservedWorksheet);
+    }
   }
   return output.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
@@ -505,27 +587,44 @@ export async function renderOrderXlsx(
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
   const sheet = workbook.worksheets[0];
+  const templateLayout = buildOrderTemplateLayout(
+    TEMPLATE_SUMMARY - PRODUCT_START,
+    8,
+  );
+  const paymentTitle = (row: number, key: string) => {
+    const title = sheet.getCell(row, 1).text;
+    const percentage = model.moneyRows
+      .find((entry) => entry.key === key)
+      ?.label.match(/[\d.]+%/)?.[0];
+    return percentage ? title.replace(/[\d.]+%/, percentage) : title;
+  };
   const titles = {
-    totalCtn: sheet.getCell("A14").text,
-    subtotal: sheet.getCell("G14").text,
-    freight: sheet.getCell("A15").text,
-    total: sheet.getCell("A16").text,
-    deposit: sheet.getCell("A17").text,
-    balance: sheet.getCell("A18").text,
-    terms: sheet.getCell("A19").text,
-    labels: Array.from({ length: 8 }, (_, i) => sheet.getCell(20 + i, 2).text),
+    totalCtn: sheet.getCell(TEMPLATE_SUMMARY, 1).text,
+    subtotal: sheet.getCell(TEMPLATE_SUMMARY, 7).text,
+    freight: sheet.getCell(templateLayout.freightRow, 1).text,
+    total: sheet.getCell(templateLayout.totalAmountRow, 1).text,
+    deposit: paymentTitle(templateLayout.depositRow, "deposit"),
+    balance: paymentTitle(templateLayout.balanceRow, "balance"),
+    terms: sheet.getCell(templateLayout.termsTitleRow, 1).text,
+    labels: templateLayout.termRows.map((row) => sheet.getCell(row, 2).text),
   };
   const styles = {
-    product: captureStyle(sheet, 10),
-    summary: captureStyle(sheet, 14),
-    freight: captureStyle(sheet, 15),
-    total: captureStyle(sheet, 16),
-    deposit: captureStyle(sheet, 17),
-    balance: captureStyle(sheet, 18),
-    termsTitle: captureStyle(sheet, 19),
-    term: captureStyle(sheet, 20),
+    product: captureStyle(sheet, PRODUCT_START),
+    summary: captureStyle(sheet, TEMPLATE_SUMMARY),
+    freight: captureStyle(sheet, templateLayout.freightRow),
+    total: captureStyle(sheet, templateLayout.totalAmountRow),
+    deposit: captureStyle(sheet, templateLayout.depositRow),
+    balance: captureStyle(sheet, templateLayout.balanceRow),
+    termsTitle: captureStyle(sheet, templateLayout.termsTitleRow),
+    term: captureStyle(sheet, templateLayout.termRows[0]),
   };
-  clearTemplateDynamicMerges(sheet);
+  for (const range of Object.values(sheet.model.merges)) {
+    if (
+      typeof range === "string" &&
+      Number(range.match(/\d+/)?.[0]) >= PRODUCT_START
+    )
+      unmerge(sheet, range);
+  }
   const layout = buildOrderTemplateLayout(
     model.items.length,
     model.terms.length,
@@ -534,31 +633,14 @@ export async function renderOrderXlsx(
   const dynamicRows = lastDynamicRow - PRODUCT_START + 1;
   sheet.spliceRows(
     PRODUCT_START,
-    TEMPLATE_DYNAMIC_ROWS,
+    TEMPLATE_LAST_ROW - PRODUCT_START + 1,
     ...Array.from({ length: dynamicRows }, () => []),
   );
-  // ExcelJS retains some shifted merge metadata through spliceRows. Clear any
-  // merge intersecting the rebuilt region before restoring the canonical ranges.
-  Object.values(sheet.model.merges)
-    .filter((range): range is string => typeof range === "string")
-    .filter((range) => {
-      const matches = range.match(/\d+/g)?.map(Number) || [];
-      return matches.some(
-        (row) => row >= PRODUCT_START && row <= lastDynamicRow,
-      );
-    })
-    .forEach((range) => unmerge(sheet, range));
-  for (let row = PRODUCT_START; row <= lastDynamicRow; row++)
-    [
-      `A${row}:E${row}`,
-      `G${row}:I${row}`,
-      `A${row}:I${row}`,
-      `A${row}:J${row}`,
-      `B${row}:C${row}`,
-      `D${row}:J${row}`,
-      `B${row}:J${row}`,
-    ].forEach((range) => unmerge(sheet, range));
-  clearResidualDynamicMerges(sheet, PRODUCT_START, layout.termRows.at(-1)!);
+  clearResidualDynamicMerges(
+    sheet,
+    PRODUCT_START,
+    Math.max(TEMPLATE_LAST_ROW, lastDynamicRow),
+  );
   sheet.name = model.worksheetName;
   sheet.getCell("J1").value =
     `${model.documentNumber}\n${formatDate(model.documentDate)}`;
@@ -687,11 +769,11 @@ export async function renderOrderXlsx(
     sheet.getCell(row, 4).value = term.text;
   });
   sheet.pageSetup.printArea = `A1:J${lastDynamicRow}`;
+  configureDocumentPrint(sheet, PRODUCT_START - 1);
   return preserveTemplatePackage(
     template,
     await workbook.xlsx.writeBuffer(),
     productImages,
-    model.worksheetName,
-    8,
+    "document",
   );
 }

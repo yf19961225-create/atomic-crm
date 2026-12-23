@@ -110,6 +110,14 @@ it.each([1, 5, 20])(
           path.startsWith("xl/media/") && !packageContents.files[path].dir,
       ),
     ).toHaveLength(2);
+    expect(workbookXml).toContain("!$8:$8");
+    expect(workbookXml.match(/_xlnm\.Print_Titles/g)).toHaveLength(1);
+    expect(sheet.pageSetup).toMatchObject({
+      paperSize: 9,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+    });
   },
 );
 

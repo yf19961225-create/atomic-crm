@@ -9,6 +9,7 @@ import {
   moneyFormat,
   prepareSnapshotProductImage,
   preserveTemplatePackage,
+  configureDocumentPrint,
   unmerge,
   type PreparedProductImage,
   type RowStyle,
@@ -160,11 +161,11 @@ export async function renderQuoteXlsx(
   ).filter((image): image is PreparedProductImage => Boolean(image));
 
   sheet.pageSetup.printArea = `A1:${columns === 9 ? "I" : "H"}${layout.lastProductRow}`;
+  configureDocumentPrint(sheet, PRODUCT_START - 1);
   return preserveTemplatePackage(
     template,
     await workbook.xlsx.writeBuffer(),
     productImages,
-    model.worksheetName,
-    8,
+    "document",
   );
 }

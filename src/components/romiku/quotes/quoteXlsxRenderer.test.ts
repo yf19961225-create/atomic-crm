@@ -65,7 +65,14 @@ it.each([1, 5, 20])(
         `_xlnm\\.Print_Area[^>]*>[^<]*\\$A1:\\$H${layout.lastProductRow}`,
       ),
     );
-    expect(workbookXml).toContain("&apos;ROMIKU PI&apos;!$1:$8");
+    expect(workbookXml).toContain("&apos;ROMIKU PI&apos;!$8:$8");
+    expect(workbookXml.match(/_xlnm\.Print_Titles/g)).toHaveLength(1);
+    expect(sheet.pageSetup).toMatchObject({
+      paperSize: 9,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+    });
   },
 );
 

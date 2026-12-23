@@ -7,6 +7,7 @@ import {
   clearResidualDynamicMerges,
   prepareSnapshotProductImage,
   preserveTemplatePackage,
+  configureDocumentPrint,
   unmerge,
   type PreparedProductImage,
   type RowStyle,
@@ -188,11 +189,11 @@ export async function renderPackingXlsx(
     )
   ).filter((image): image is PreparedProductImage => Boolean(image));
   sheet.pageSetup.printArea = `A1:P${layout.lastSummaryRow}`;
+  configureDocumentPrint(sheet, PRODUCT_START - 1);
   return preserveTemplatePackage(
     template,
     await workbook.xlsx.writeBuffer(),
     productImages,
-    model.worksheetName,
-    8,
+    "document",
   );
 }
