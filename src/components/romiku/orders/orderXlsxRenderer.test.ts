@@ -364,11 +364,11 @@ it.each([1, 2, 5, 8, 20, 30])(
     expect(merges).toContain(`D${termsTitle + 1}:J${termsTitle + 1}`);
     expect(sheet.getRow(10).height).toBe(sourceSheet.getRow(10).height);
     expect(sheet.getRow(summaryStart).height).toBe(
-      sourceSheet.getRow(14).height,
+      sourceSheet.getRow(29).height,
     );
-    expect(sheet.getRow(termsTitle).height).toBe(sourceSheet.getRow(19).height);
+    expect(sheet.getRow(termsTitle).height).toBe(sourceSheet.getRow(34).height);
     expect(sheet.getRow(termsTitle + 1).height).toBe(
-      sourceSheet.getRow(20).height,
+      sourceSheet.getRow(35).height,
     );
     expect(sheet.getCell(`A${termsTitle + 1}`).value).toBe(1);
     expect(sheet.getCell(`A${termsTitle + 8}`).value).toBe(8);
@@ -407,7 +407,7 @@ it.each([1, 2, 5, 8, 20, 30])(
     const photoCellWidth = Number(sourceSheet.getColumn(4).width) * 7 * 9_525;
     const photoCellHeight =
       Number(sourceSheet.getRow(10).height) * (96 / 72) * 9_525;
-    const padding = 5 * 9_525;
+    const padding = 14 * 9_525;
     for (const anchor of productAnchors) {
       const [, colOff, rowOff, width, height] = anchor.map(Number);
       expect(colOff).toBeGreaterThanOrEqual(padding);
@@ -433,21 +433,22 @@ it.each([1, 2, 5, 8, 20, 30])(
         (match) => match[1],
       );
     expect(columnWidths(sheetXml)).toEqual(columnWidths(templateSheetXml));
-    expect(sheetXml).toContain(
-      '<pageSetup paperSize="9" orientation="portrait" horizontalDpi="300" verticalDpi="300"/>',
-    );
-    expect(sheetXml).toContain(
-      '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>',
-    );
-    expect(sheetXml).toContain('zoomScale="85"');
-    expect(sheetXml).toContain(
-      '<printOptions horizontalCentered="1" verticalCentered="1"/>',
-    );
-    expect(sheetXml).not.toContain("fitToWidth");
-    expect(sheetXml).not.toContain("fitToHeight");
-    expect(
-      await packageContents.file("xl/workbook.xml")!.async("string"),
-    ).toContain("_xlnm.Print_Titles");
+    expect(sheet.getCell(`A${summaryStart + 3}`).text).toContain("20%");
+    expect(sheet.getCell(`A${summaryStart + 4}`).text).toContain("80%");
+    const workbookXml = await packageContents
+      .file("xl/workbook.xml")!
+      .async("string");
+    expect(workbookXml).toContain("!$9:$9");
+    expect(sheetXml).not.toMatch(/<pageSetup\b[^>]*\bscale=/);
+    expect(sheetXml).not.toContain('verticalCentered="1"');
+    expect(sheetXml).toContain('fitToPage="1"');
+    expect(workbookXml.match(/_xlnm\.Print_Titles/g)).toHaveLength(1);
+    expect(sheet.pageSetup).toMatchObject({
+      paperSize: 9,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+    });
   },
 );
 
@@ -510,4 +511,31 @@ it("preserves fractional quantity display in exported XLSX", async () => {
     expect(sheet.getCell(row, 8).value).toBe(value);
     expect(sheet.getCell(row, 8).numFmt || "General").toBe("General");
   });
+});
+
+it("keeps multi-line specifications, long requirements and totals inside their cells", async () => {
+  const template = await fetch(templateUrl).then((r) => r.arrayBuffer());
+  const model = normalizeOrderExportModel({}, [
+    {
+      id: "test",
+      sku: "",
+      quantity: 1,
+      unit_price: 12500000,
+      product_snapshot: {},
+      packing_snapshot: {},
+    },
+  ]);
+  model.items[0].specification =
+    "Type C\n35,000 RPM\nPink\nGift box\nExtra bits";
+  model.requirements = "请保留所有包装信息\n".repeat(5);
+  const wb = new ExcelJS.Workbook();
+  await wb.xlsx.load(await renderOrderXlsx(model, template));
+  const sh = wb.worksheets[0];
+  expect(sh.getRow(13).getCell(10).alignment.shrinkToFit).toBe(true);
+  expect(sh.getRow(8).height).toBeGreaterThan(168);
+  expect(sh.getRow(10).height).toBeGreaterThan(150);
+  expect(sh.getCell("D17").border.right).toBeDefined();
+  expect(sh.getCell("A13").border.left?.style).toBe("thin");
+  expect(sh.getCell("A16").border.right?.style).toBe("thin");
+  expect(sh.getCell("E10").value).toBe(model.items[0].specification);
 });

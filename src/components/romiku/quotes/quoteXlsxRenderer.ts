@@ -9,6 +9,7 @@ import {
   moneyFormat,
   prepareSnapshotProductImage,
   preserveTemplatePackage,
+  configureDocumentPrint,
   unmerge,
   type PreparedProductImage,
   type RowStyle,
@@ -100,6 +101,25 @@ export async function renderQuoteXlsx(
     Math.max(PRODUCT_START + TEMPLATE_PRODUCT_ROWS, layout.lastProductRow),
   );
   sheet.name = model.worksheetName;
+  if (model.templateKind === "direct") {
+    // Only H1 has the top edge in the supplied template. Give each cell its
+    // own style so the left edge of merged A1:F1 cannot become a divider.
+    const edge = sheet.getCell(1, columns).border?.top ?? {
+      style: "thin" as const,
+    };
+    for (let col = 1; col <= columns; col++) {
+      const cell = sheet.getCell(1, col);
+      cell.style = {
+        ...cell.style,
+        border: {
+          ...cell.border,
+          top: edge,
+          ...(col === 1 && { left: edge }),
+          ...(col === columns && { right: edge }),
+        },
+      };
+    }
+  }
   sheet.getCell(1, columns).value =
     `${model.document.number}\n${formatDate(model.document.date)}`;
   if (!options.preserveTemplateSeller)
@@ -160,11 +180,11 @@ export async function renderQuoteXlsx(
   ).filter((image): image is PreparedProductImage => Boolean(image));
 
   sheet.pageSetup.printArea = `A1:${columns === 9 ? "I" : "H"}${layout.lastProductRow}`;
+  configureDocumentPrint(sheet, PRODUCT_START - 1);
   return preserveTemplatePackage(
     template,
     await workbook.xlsx.writeBuffer(),
     productImages,
-    model.worksheetName,
-    8,
+    "document",
   );
 }

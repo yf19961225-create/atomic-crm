@@ -9,6 +9,7 @@ import {
   moneyFormat,
   prepareSnapshotProductImage,
   preserveTemplatePackage,
+  configureDocumentPrint,
   type RowStyle,
   unmerge,
 } from "./orderXlsxRenderer";
@@ -266,11 +267,11 @@ export async function renderPiXlsx(
     });
   }
   sheet.pageSetup.printArea = `A1:J${layout.lastRow}`;
+  configureDocumentPrint(sheet, PRODUCT_START - 1);
   return preserveTemplatePackage(
     template,
     await workbook.xlsx.writeBuffer(),
     productImages,
-    model.worksheetName,
-    8,
+    "document",
   );
 }

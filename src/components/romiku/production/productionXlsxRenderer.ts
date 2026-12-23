@@ -176,8 +176,7 @@ export async function renderProductionXlsx(
     template,
     await workbook.xlsx.writeBuffer(),
     images,
-    sheet.name,
-    0,
+    "template",
   );
   // The shared helper fits single cells. Only this template's front mark spans A:C.
   // Adjust its own anchor inside that merged area without changing column widths

@@ -54,6 +54,12 @@ it.each([1, 5, 20])(
     expect(layout).toEqual({ productStart: 9, lastProductRow: 8 + count });
     expect(sheet.getCell("H1").text).toContain("RFQ260930001\n2026.9.30");
     expect(sheet.getCell("C3").text).toBe("Saved Quote Seller");
+    for (let col = 1; col <= 8; col++) {
+      const border = sheet.getCell(1, col).border;
+      expect(border.top?.style).toBe("thin");
+      expect(border.left?.style).toBe(col === 1 ? "thin" : undefined);
+      expect(border.right?.style).toBe(col === 8 ? "thin" : undefined);
+    }
     expect(sheet.getCell("B9").text).toBe("SKU-1");
     expect(sheet.getCell(`B${layout.lastProductRow}`).text).toBe(
       `SKU-${count}`,
@@ -65,7 +71,14 @@ it.each([1, 5, 20])(
         `_xlnm\\.Print_Area[^>]*>[^<]*\\$A1:\\$H${layout.lastProductRow}`,
       ),
     );
-    expect(workbookXml).toContain("&apos;ROMIKU PI&apos;!$1:$8");
+    expect(workbookXml).toContain("&apos;ROMIKU PI&apos;!$8:$8");
+    expect(workbookXml.match(/_xlnm\.Print_Titles/g)).toHaveLength(1);
+    expect(sheet.pageSetup).toMatchObject({
+      paperSize: 9,
+      fitToWidth: 1,
+      fitToHeight: 0,
+      horizontalCentered: true,
+    });
   },
 );
 
