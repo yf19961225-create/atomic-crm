@@ -93,7 +93,15 @@ export function taskWrite(
   const due = values.due_at ? new Date(String(values.due_at)) : null;
   if (due && Number.isNaN(due.getTime()))
     throw new Error("请选择有效的截止日期。");
+  const schedule = values.recurrence as
+    | { repeat?: string; early?: number }
+    | undefined;
+  if (schedule && (schedule.repeat || schedule.early) && !due)
+    throw new Error("设置提醒时请填写截止日期。");
   return {
+    ...(values.recurrence !== undefined
+      ? { recurrence: values.recurrence }
+      : {}),
     title,
     priority: values.priority,
     notes: String(values.notes || ""),

@@ -54,6 +54,7 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       workbox: {
+        importScripts: ["/romiku-push.js"],
         clientsClaim: true,
         skipWaiting: false,
         // Navigation fallback serves precached index.html cache-first forever.

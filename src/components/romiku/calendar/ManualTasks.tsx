@@ -171,6 +171,7 @@ function TaskEditor({
     "priority",
     "notes",
     "due_at",
+    "recurrence",
     "owner_id",
     "completed_at",
     "relation",
@@ -197,6 +198,7 @@ function TaskEditor({
       await cache.invalidateQueries({
         predicate: (q) =>
           [
+            "romiku-phone",
             "romiku-calendar",
             "romiku-action-center",
             "romiku-manual-tasks",
@@ -213,6 +215,10 @@ function TaskEditor({
     } finally {
       setBusy(false);
     }
+  };
+  const schedule = (values.recurrence || {}) as {
+    repeat?: string;
+    early?: number;
   };
   const inputClass = "block w-full rounded border p-2";
   const savedRelation = Object.keys(taskSources).find(
@@ -272,6 +278,49 @@ function TaskEditor({
             onChange={(value) => set("due_at", value)}
           />
         </label>
+        <div className="grid grid-cols-2 gap-3">
+          <label>
+            提前提醒
+            <select
+              aria-label="提前提醒"
+              className={inputClass}
+              value={schedule.early ?? 0}
+              onChange={(e) =>
+                set("recurrence", {
+                  ...schedule,
+                  early: Number(e.target.value),
+                })
+              }
+            >
+              <option value="0">截止时</option>
+              <option value="10">10 分钟</option>
+              <option value="30">30 分钟</option>
+              <option value="60">1 小时</option>
+              <option value="1440">1 天</option>
+            </select>
+          </label>
+          <label>
+            重复提醒
+            <select
+              aria-label="重复提醒"
+              className={inputClass}
+              value={schedule.repeat ?? ""}
+              onChange={(e) =>
+                set("recurrence", { ...schedule, repeat: e.target.value })
+              }
+            >
+              <option value="">不重复</option>
+              <option value="day">每天</option>
+              <option value="week">每周</option>
+              <option value="month">每月</option>
+            </select>
+          </label>
+        </div>
+        {schedule.repeat && (
+          <p className="text-sm">
+            消息中心处理本次提醒后仍会按周期提醒。勾选任务已完成后停止全部提醒。
+          </p>
+        )}
         <label className="block">
           优先级
           <select

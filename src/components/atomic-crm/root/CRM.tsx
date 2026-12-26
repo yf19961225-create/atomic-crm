@@ -310,7 +310,13 @@ const MobileAdmin = (
   return (
     <PersistQueryClientProvider
       client={queryClient}
-      persistOptions={{ persister: asyncStoragePersister }}
+      persistOptions={{
+        persister: asyncStoragePersister,
+        dehydrateOptions: {
+          shouldDehydrateQuery: (q) =>
+            q.state.status === "success" && q.queryKey[0] !== "romiku-phone",
+        },
+      }}
     >
       <Admin
         queryClient={queryClient}

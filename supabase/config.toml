@@ -172,3 +172,7 @@ verify_jwt = false
 verify_jwt = false
 [functions.mcp]
 verify_jwt = false
+
+[functions.romiku-reminders]
+# The function authenticates scheduler requests and user tests separately.
+verify_jwt = false
