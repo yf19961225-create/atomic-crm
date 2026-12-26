@@ -1,3 +1,5 @@
+/// <reference lib="es2022.error" />
+// The Node API compiler also follows this shared module and needs ErrorOptions.cause.
 import type { DataProvider, RaRecord } from "ra-core";
 
 export type AtomicDocumentKind = "quote" | "pi" | "order" | "packing";

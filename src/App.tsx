@@ -7,8 +7,23 @@ import { romikuBrand } from "@/components/romiku/branding/brand";
 import { romikuI18nProvider } from "@/components/romiku/branding/i18nProvider";
 import { applyRomikuBrand } from "@/components/romiku/branding/configuration";
 import { localStorageStore, type Store } from "ra-core";
-import { useEffect } from "react";
+import { lazy, useEffect, type ReactNode } from "react";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { useLocation } from "react-router";
 import { installNumericInputWheelGuard } from "./components/romiku/shared/numericInputGuard";
+
+const PhoneFrame = lazy(() => import("./components/romiku/mobile/PhoneFrame"));
+function AdaptiveLayout({ children }: { children: ReactNode }) {
+  const mobile = useIsMobile();
+  const { pathname, search } = useLocation();
+  const phone =
+    mobile || (pathname === "/" && new URLSearchParams(search).has("phone"));
+  return (
+    <RomikuLayout>
+      {phone ? <PhoneFrame>{children}</PhoneFrame> : children}
+    </RomikuLayout>
+  );
+}
 
 const baseStore = localStorageStore(undefined, "CRM");
 const romikuStore: Store = {
@@ -72,7 +87,7 @@ const App = () => {
       dashboard={RomikuWorkbench}
       darkModeLogo={romikuBrand.darkModeLogo}
       i18nProvider={romikuI18nProvider}
-      layout={RomikuLayout}
+      layout={AdaptiveLayout}
       lightModeLogo={romikuBrand.lightModeLogo}
       store={romikuStore}
       title={romikuBrand.title}

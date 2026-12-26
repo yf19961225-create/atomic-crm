@@ -8,6 +8,22 @@ import {
   watchAppWorker,
 } from "./version";
 
+const retryUpdates =
+  import.meta.env.VITE_DEPLOYMENT_ENV === "preview" ||
+  import.meta.env.VITE_DEPLOYMENT_ENV === "production";
+
+function updateFailure(stage: string) {
+  if (retryUpdates) {
+    if (stage === "version-fetch")
+      return "版本号检查失败，已保留当前页面。请检查网络后重试。";
+    if (stage === "shell-fetch")
+      return "新版页面下载失败，已保留当前页面。请检查网络后重试。";
+    if (stage === "shell-version")
+      return "新版页面与版本号还未同步，已保留当前页面。请稍后重试。";
+  }
+  return "新版本暂时加载失败，请稍后重试。";
+}
+
 export function AppUpdate({
   currentBuild = import.meta.env.VITE_APP_BUILD_SHA,
   fetchVersion = fetchAppVersion,
@@ -163,7 +179,18 @@ export function AppUpdate({
               // A worker or chunk error can announce an update before the
               // version check has populated remoteBuild. Confirm the target
               // at click time so refresh never falls back to a blind reload.
-              const targetBuild = await fetchVersion();
+              let targetBuild: string;
+              try {
+                targetBuild = await fetchVersion();
+              } catch (error) {
+                if (!retryUpdates) throw error;
+                await new Promise((resolve) => window.setTimeout(resolve, 350));
+                if (hasAppDraft()) return;
+                targetBuild = await fetchAppVersion(true).catch((cause) => {
+                  throw new AppUpdateError("version-fetch", cause);
+                });
+              }
+              if (hasAppDraft()) return;
               if (targetBuild === currentBuild) {
                 setAvailable(false);
                 return;
@@ -174,7 +201,7 @@ export function AppUpdate({
               const stage =
                 error instanceof AppUpdateError ? error.stage : "unknown";
               console.warn(`[CRM update] failed at ${stage}`);
-              setFailure("新版本暂时加载失败，请稍后重试。");
+              setFailure(updateFailure(stage));
             } finally {
               setBusy(false);
             }

@@ -1,4 +1,4 @@
-import type { ContactSnapshot } from "../orders/orderExportSnapshot";
+import type { ContactSnapshot } from "../orders/orderExportSnapshot.js";
 
 export type QuoteExportSnapshot = {
   template_key: "quote";

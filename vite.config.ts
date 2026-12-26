@@ -1,9 +1,14 @@
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import path from "node:path";
+import { readFileSync } from "node:fs";
 import { assertDeploymentBuildTarget } from "./server/deploymentBuildTarget";
 import { resolveBuildSha } from "./server/buildSha";
 const deploymentTarget = assertDeploymentBuildTarget(process.env);
+const mobileStart =
+  deploymentTarget !== null &&
+  process.env.VITE_DISABLE_EMAIL_PASSWORD_AUTHENTICATION !== "true" &&
+  !process.env.VITE_GOOGLE_WORKPLACE_DOMAIN;
 const buildSha = resolveBuildSha(process.env);
 import { visualizer } from "rollup-plugin-visualizer";
 import { defineConfig } from "vite";
@@ -36,6 +41,48 @@ export default defineConfig({
         });
       },
     },
+    // WebKit may remember a failed module URL even across reloads. On a
+    // recovery launch only, refetch the chunks without duplicating the entry
+    // module (which owns the Supabase client and the sign-in handler).
+    mobileStart && {
+      name: "phone-start-retry",
+      transformIndexHtml: {
+        order: "post",
+        handler(_html, ctx) {
+          const urls = Object.values(ctx.bundle ?? {})
+            .filter((file) => file.type === "chunk" && !file.isEntry)
+            .map((file) => "./" + file.fileName);
+          if (!urls.length) return;
+          return [
+            {
+              tag: "link",
+              attrs: {
+                rel: "preconnect",
+                href: "https://" + deploymentTarget.projectRef + ".supabase.co",
+                crossorigin: "anonymous",
+              },
+              injectTo: "head-prepend",
+            },
+            {
+              tag: "script",
+              injectTo: "head-prepend",
+              children: `(function () {
+              try {
+                if (!sessionStorage.getItem("romiku:preview-start:${buildSha}")) return;
+                const imports = {};
+                const retry = "?retry=" + Date.now();
+                for (const url of ${JSON.stringify(urls)}) imports[url] = url + retry;
+                const map = document.createElement("script");
+                map.type = "importmap";
+                map.textContent = JSON.stringify({imports});
+                document.head.appendChild(map);
+              } catch { /* Standard module URLs remain available. */ }
+            })();`,
+            },
+          ];
+        },
+      },
+    },
     react(),
     tailwindcss(),
     visualizer({
@@ -46,7 +93,16 @@ export default defineConfig({
       minify: true,
       inject: {
         data: {
-          mainScript: `src/main.tsx`,
+          mainScript: mobileStart ? "src/preview.ts" : "src/main.tsx",
+          previewLogin: mobileStart
+            ? readFileSync(
+                path.resolve(__dirname, "src/previewLogin.html"),
+                "utf8",
+              ).replace(
+                " · 独立预览",
+                deploymentTarget.environment === "preview" ? " · 独立预览" : "",
+              )
+            : "",
         },
       },
     }),
@@ -54,6 +110,7 @@ export default defineConfig({
       registerType: "prompt",
       injectRegister: false,
       workbox: {
+        importScripts: ["/romiku-push.js"],
         clientsClaim: true,
         skipWaiting: false,
         // Navigation fallback serves precached index.html cache-first forever.
@@ -66,11 +123,19 @@ export default defineConfig({
             handler: "NetworkFirst",
             options: {
               cacheName: "romiku-app-shell",
-              networkTimeoutSeconds: 5,
+              networkTimeoutSeconds: mobileStart ? 1 : 5,
             },
           },
         ],
-        globPatterns: ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
+        // The phone only needs its entry and workspace. The desktop CRM,
+        // document renderers and build reports must not delay installation.
+        globPatterns: mobileStart
+          ? [
+              "assets/{index,previewWorkbench,AppUpdate,PhoneFrame}-*.{js,css}",
+              "appIcon/{192,512}.png",
+              "assets/inter-latin-wght-normal-*.woff2",
+            ]
+          : ["**/*.{js,css,html,ico,png,svg,woff,woff2}"],
         globIgnores: ["index.html", "**/noto-sans-sc-*"],
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5 MiB
       },

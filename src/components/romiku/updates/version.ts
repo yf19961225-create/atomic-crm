@@ -1,5 +1,10 @@
-export async function fetchAppVersion(): Promise<string> {
-  const response = await fetch("/version.json", {
+const retryUpdates =
+  import.meta.env.VITE_DEPLOYMENT_ENV === "preview" ||
+  import.meta.env.VITE_DEPLOYMENT_ENV === "production";
+
+export async function fetchAppVersion(retry = false): Promise<string> {
+  const url = retry ? "/version.json?retry=" + Date.now() : "/version.json";
+  const response = await fetch(url, {
     cache: "no-store",
     credentials: "same-origin",
     signal: AbortSignal.timeout(10000),
@@ -109,39 +114,66 @@ async function verifiedUpdateUrl(
   target.searchParams.set("__crm_update", expectedBuild);
   for (let attempt = 0; attempt < 4; attempt++) {
     if (!canRefresh()) return;
-    let response: Response;
+    let shellResponse: Response | undefined;
+    let html: Document;
     try {
-      response = await fetch(target.pathname + target.search, {
+      const response = await fetch(target.pathname + target.search, {
         cache: "no-store",
         credentials: "same-origin",
         redirect: "error",
         signal: AbortSignal.timeout(10000),
       });
+      if (!response.ok) throw new AppUpdateError("shell-fetch");
+      // The cache copy is optional. Failure to clone a response must not
+      // prevent verification of the original response.
+      try {
+        shellResponse = response.clone();
+      } catch {
+        // Continue without warming the cache.
+      }
+      html = new DOMParser().parseFromString(
+        await response.text(),
+        "text/html",
+      );
     } catch (error) {
+      if (retryUpdates && attempt === 0 && canRefresh()) {
+        target.searchParams.set("__crm_retry", String(Date.now()));
+        await new Promise((resolve) => window.setTimeout(resolve, 350));
+        continue;
+      }
       throw new AppUpdateError("shell-fetch", error);
     }
-    if (!response.ok) throw new AppUpdateError("shell-fetch");
-    const shellResponse = response.clone();
-    const html = new DOMParser().parseFromString(
-      await response.text(),
-      "text/html",
-    );
     if (
       html.querySelector<HTMLMetaElement>('meta[name="crm-build"]')?.content ===
       expectedBuild
     ) {
       // The installed PWA starts at /. Warm only its app-shell cache so a
       // cold launch can fall back to this exact verified build.
-      if (canRefresh() && "caches" in window) {
+      if (shellResponse && canRefresh() && "caches" in window) {
         try {
           const cache = await caches.open("romiku-app-shell");
-          await cache.put("/", shellResponse);
+          // A slow second request during navigation can use the same
+          // verified HTML. Only store a public launch URL.
+          const cacheTarget =
+            retryUpdates &&
+            target.pathname === "/" &&
+            [...target.searchParams.keys()].every((key) =>
+              ["v", "__crm_update", "__crm_retry"].includes(key),
+            );
+          await cache.put(
+            "/",
+            cacheTarget ? shellResponse.clone() : shellResponse,
+          );
+          if (cacheTarget && canRefresh())
+            await cache.put(target.pathname + target.search, shellResponse);
         } catch {
           // Storage failures do not block the already verified navigation.
         }
       }
       return target.href;
     }
+    if (retryUpdates)
+      target.searchParams.set("__crm_retry", String(Date.now()));
     if (attempt < 3)
       await new Promise((resolve) => window.setTimeout(resolve, 1000));
   }

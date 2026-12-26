@@ -1,3 +1,4 @@
+import type { Session } from "@supabase/supabase-js";
 import { userDisplayName } from "@/lib/userDisplayName";
 import type { AuthProvider } from "ra-core";
 import { supabaseAuthProvider } from "ra-supabase-core";
@@ -14,11 +15,7 @@ const getBaseAuthProvider = () =>
         throw new Error();
       }
 
-      return {
-        id: sale.id,
-        fullName: userDisplayName(sale),
-        avatar: sale.avatar?.src,
-      };
+      return saleIdentity(sale);
     },
   });
 
@@ -82,6 +79,50 @@ const getSale = async (refreshProfile = false) => {
   storage?.setItem(CURRENT_SALE_CACHE_KEY, JSON.stringify(dataSale));
   return dataSale;
 };
+
+function saleIdentity(sale: NonNullable<Awaited<ReturnType<typeof getSale>>>) {
+  return {
+    id: sale.id,
+    fullName: userDisplayName(sale),
+    avatar: sale.avatar?.src,
+  };
+}
+
+// Preview phone launch only. Explicitly check the token so the auth client's
+// session lock does not serialize the two authenticated PostgREST reads.
+export async function verifyPhoneIdentity(session: Session) {
+  const client = getSupabaseClient();
+  const uid = session.user.id;
+  const [account, profile] = await Promise.all([
+    client.auth.getUser(session.access_token),
+    client
+      .from("sales")
+      .select(
+        "id, first_name, last_name, avatar, administrator, disabled, user_id",
+      )
+      .match({ user_id: uid })
+      .single(),
+  ]);
+  const sale = profile.data;
+  if (
+    account.error ||
+    account.data.user?.id !== uid ||
+    profile.error ||
+    sale?.id == null ||
+    sale.disabled !== false ||
+    sale.user_id !== uid
+  )
+    throw new Error("Phone account unavailable");
+  const current = await client.auth.getSession();
+  if (current.error || current.data.session?.user.id !== uid)
+    throw new Error("Phone session changed");
+  const { id, first_name, last_name, avatar, administrator } = sale;
+  getLocalStorage()?.setItem(
+    CURRENT_SALE_CACHE_KEY,
+    JSON.stringify({ id, first_name, last_name, avatar, administrator }),
+  );
+  return saleIdentity(sale);
+}
 
 function clearCache() {
   const storage = getLocalStorage();

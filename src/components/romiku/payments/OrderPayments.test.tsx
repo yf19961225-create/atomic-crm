@@ -49,3 +49,37 @@ it("keeps payment defaults clean and clears numeric/text reverts, cancel and sav
 vi.mock("@/components/atomic-crm/providers/supabase/supabase", () => ({
   getSupabaseClient: () => ({ rpc: vi.fn() }),
 }));
+
+it("shows the agreed balance separately from what is still owed after a deposit", async () => {
+  const provider = fakeRestDataProvider({
+    romiku_payments: [
+      {
+        id: "p1",
+        order_id: "order1",
+        status: "active",
+        kind: "deposit",
+        amount: 9000,
+        received_at: "2026-12-10T00:00:00Z",
+      },
+    ],
+  });
+  const screen = await render(
+    <CoreAdminContext dataProvider={provider}>
+      <OrderPayments
+        order={{ id: "order1", currency: "CNY", deposit_percent: 0 }}
+        total={63570}
+        editable={false}
+      />
+    </CoreAdminContext>,
+  );
+  for (const label of [
+    "已收定金: CNY 9000.00",
+    "约定尾款: CNY 63570.00",
+    "尾款待收: CNY 54570.00",
+    "待收款: CNY 54570.00",
+  ]) {
+    await expect
+      .element(screen.getByText(label, { exact: true }))
+      .toBeVisible();
+  }
+});

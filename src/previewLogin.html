@@ -1,0 +1,117 @@
+<style>
+  #phone-start {
+    font:
+      16px/1.5 -apple-system,
+      system-ui,
+      sans-serif;
+    color: #262049;
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    background: #f6f6fc;
+    overflow: auto;
+  }
+  #phone-start:not([hidden]) {
+    display: grid;
+    place-items: center;
+  }
+  #phone-start:not([hidden]) ~ .loader-container {
+    display: none;
+  }
+  #phone-start section {
+    width: min(84%, 360px);
+    padding: 32px 0;
+  }
+  #phone-start b {
+    font-size: 13px;
+    letter-spacing: 0.08em;
+    color: #6351ba;
+  }
+  #phone-start h1 {
+    margin: 12px 0 26px;
+    font-size: 30px;
+  }
+  #phone-start input,
+  #phone-start button {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    font: inherit;
+    padding: 12px 14px;
+    margin: 6px 0 20px;
+    border-radius: 12px;
+    border: 1px solid #d6d5e3;
+    background: white;
+    outline-color: #6351ba;
+  }
+  #phone-start button {
+    background: #5841cf;
+    color: white;
+    font-weight: 600;
+    border: 0;
+  }
+  #phone-start button[hidden] {
+    display: none;
+  }
+  #phone-start button:disabled {
+    opacity: 0.65;
+  }
+  #phone-start p {
+    font-size: 14px;
+    color: #574e72;
+  }
+  #phone-start a {
+    color: #5841cf;
+    font-size: 14px;
+  }
+</style>
+<main id="phone-start" hidden>
+  <section>
+    <b>ROMIKU CRM 2.0 · 独立预览</b>
+    <h1>登录</h1>
+    <form id="phone-login" method="post" onsubmit="return false">
+      <label>邮箱<input type="email" autocomplete="username" required /></label>
+      <label
+        >密码<input type="password" autocomplete="current-password" required
+      /></label>
+      <button type="submit" disabled>登录</button>
+      <a href="#/forgot-password">忘记密码？</a>
+    </form>
+    <p role="status">正在连接登录服务…</p>
+    <button id="phone-retry" type="button" hidden onclick="location.reload()">
+      重新加载
+    </button>
+  </section>
+</main>
+<script>
+  (function () {
+    var start = document.getElementById("phone-start");
+    if (
+      !matchMedia("(max-width: 767px)").matches ||
+      location.pathname !== "/" ||
+      (!/^(#\/?|#\/login|#\/\?phone=(home|orders|messages|me))?$/.test(
+        location.hash,
+      ) &&
+        !/^#\/calendar\/tasks(?:\/[\w-]+)?\/?(?:\?.*)?$/.test(location.hash)) ||
+      /[?&](code|token_hash|error|type)=/.test(location.search)
+    )
+      return;
+    start.hidden = false;
+    start.querySelector("a").onclick = function (event) {
+      event.preventDefault();
+      location.hash = "/forgot-password";
+      location.reload();
+    };
+    setTimeout(function () {
+      if (
+        start.isConnected &&
+        start.querySelector("button").disabled &&
+        !start.dataset.ready
+      ) {
+        start.querySelector("p").textContent =
+          "登录组件加载太慢，请切换网络或重新加载。";
+        document.getElementById("phone-retry").hidden = false;
+      }
+    }, 10000);
+  })();
+</script>
