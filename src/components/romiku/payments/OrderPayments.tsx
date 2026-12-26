@@ -70,7 +70,7 @@ export function OrderPayments({
   );
   const labels = {
     expectedDeposit: "应收定金",
-    expectedBalance: "应收尾款",
+    expectedBalance: "约定尾款",
     depositReceived: "已收定金",
     balanceReceived: "已收尾款",
     otherReceived: "其他已收款",
@@ -87,8 +87,7 @@ export function OrderPayments({
       )}
       <p className="text-muted-foreground text-sm">
         收款使用订单币种（{order.currency}
-        ）。记录收款后币种不可更改。分类待收金额
-        仅比较该类别有效收款；已作废收款不计入汇总。
+        ）。记录收款后币种不可更改。约定尾款按定金比例计算。尾款待收为待收款减去定金待收，已作废收款不计入汇总。
       </p>
       <div className="bg-muted grid gap-3 rounded p-4 sm:grid-cols-2">
         {Object.entries(labels).map(([key, label]) => (

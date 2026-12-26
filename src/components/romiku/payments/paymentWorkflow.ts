@@ -23,6 +23,11 @@ export function paymentSummary(
     balanceReceived = sum("balance"),
     otherReceived = sum("other");
   const received = depositReceived + balanceReceived + otherReceived;
+  const outstanding = positive(totalCents - received);
+  // Other receipts can leave less to collect than the scheduled deposit.
+  const depositShortfall = positive(deposit - depositReceived);
+  const depositRemaining =
+    depositShortfall < outstanding ? depositShortfall : outstanding;
   return {
     expectedDeposit: money(deposit),
     expectedBalance: money(totalCents - deposit),
@@ -30,9 +35,9 @@ export function paymentSummary(
     balanceReceived: money(balanceReceived),
     otherReceived: money(otherReceived),
     totalReceived: money(received),
-    depositRemaining: money(positive(deposit - depositReceived)),
-    balanceRemaining: money(positive(totalCents - deposit - balanceReceived)),
-    outstanding: money(positive(totalCents - received)),
+    depositRemaining: money(depositRemaining),
+    balanceRemaining: money(outstanding - depositRemaining),
+    outstanding: money(outstanding),
     overpaid: money(positive(received - totalCents)),
   };
 }
