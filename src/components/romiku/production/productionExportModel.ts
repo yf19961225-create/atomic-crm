@@ -1,3 +1,4 @@
+import { archiveId } from "../products/documentArchive.js";
 import {
   normalizeMarkingProfile,
   recordValue,
@@ -13,6 +14,7 @@ export type ProductionExportModel = {
   items: {
     position: number;
     sku: string;
+    archiveId?: string;
     imageUrl: string;
     description: string;
     cartons: number;
@@ -44,6 +46,7 @@ export function normalizeProductionExportModel(
       return {
         position: index + 1,
         sku: text(item.sku),
+        ...(archiveId(item.id) ? { archiveId: archiveId(item.id) } : {}),
         imageUrl: text(product.image_url),
         description: [
           text(product.name),

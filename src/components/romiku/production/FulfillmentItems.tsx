@@ -1,3 +1,4 @@
+import { ProductSnapshotImage } from "../products/ProductSnapshotImage";
 import { useAppDraft } from "../updates/drafts";
 import { ProductionItemMarking } from "../marking/ProductionItemMarking";
 import { recordValue } from "../marking/markingProfile";
@@ -94,15 +95,12 @@ export function FulfillmentItems({
                   <td className="p-3">{item.sku}</td>
                   <td className="p-3">{item.product_snapshot?.name}</td>
                   <td className="p-3">
-                    {/^https?:\/\//i.test(
-                      item.product_snapshot?.image_url || "",
-                    ) && (
-                      <img
-                        className="h-12 w-12 object-contain"
-                        src={item.product_snapshot.image_url}
-                        alt={item.product_snapshot?.name || item.sku}
-                      />
-                    )}
+                    <ProductSnapshotImage
+                      itemId={item.id}
+                      sku={item.sku}
+                      imageUrl={item.product_snapshot?.image_url}
+                      sizeClassName="h-12 w-12"
+                    />
                   </td>
                   {kind === "production" && (
                     <td className="p-3">

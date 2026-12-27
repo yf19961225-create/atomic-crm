@@ -589,6 +589,7 @@ it.each(["pi", "order"] as const)(
       const { default: ExcelJS } = await import("exceljs");
       let exported: Blob | undefined;
       let filename = "";
+      const missingPhoto = vi.spyOn(window, "confirm").mockReturnValue(true);
       const create = vi
         .spyOn(URL, "createObjectURL")
         .mockImplementation((blob) => {
@@ -607,6 +608,9 @@ it.each(["pi", "order"] as const)(
         await expect
           .poll(() => filename)
           .toBe(`${original.document_number}.xlsx`);
+        expect(missingPhoto).toHaveBeenCalledWith(
+          expect.stringContaining("第 1 行（A）"),
+        );
         const book = new ExcelJS.Workbook();
         await book.xlsx.load(await exported!.arrayBuffer());
         expect(book.worksheets[0].getCell("J1").text).toContain(
@@ -616,6 +620,7 @@ it.each(["pi", "order"] as const)(
           "QA-RENAMED-20261026",
         );
       } finally {
+        missingPhoto.mockRestore();
         create.mockRestore();
         click.mockRestore();
       }

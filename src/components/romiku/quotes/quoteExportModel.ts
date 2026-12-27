@@ -1,3 +1,4 @@
+import { archiveId } from "../products/documentArchive.js";
 import { normalizeSpecificationDisplay } from "./normalizeSpecificationDisplay.js";
 import { cartonCbmFromPacking } from "../commercial/commercialLineItems.js";
 import type { ContactSnapshot } from "../orders/orderExportSnapshot.js";
@@ -17,6 +18,7 @@ export type QuoteExportItem = {
   position: number;
   sku: string;
   name: string;
+  archiveId?: string;
   imageUrl: string;
   specification: string;
   qtyPerCarton: number | null;
@@ -77,6 +79,7 @@ export function normalizeQuoteExportModel(
         position: index + 1,
         sku: String(item.sku || ""),
         name: String(product.name || ""),
+        ...(archiveId(item.id) ? { archiveId: archiveId(item.id) } : {}),
         imageUrl: String(product.image_url || ""),
         specification: normalizeSpecificationDisplay(product.specification),
         qtyPerCarton: numberOrNull(packing.qty_per_carton),

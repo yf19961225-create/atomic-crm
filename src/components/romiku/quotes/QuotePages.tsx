@@ -528,7 +528,9 @@ function QuoteEditor({
           : quoteTemplateUrl,
       ).then((response) => response.arrayBuffer());
       const { renderQuoteXlsx } = await import("./quoteXlsxRenderer");
-      const xlsx = await renderQuoteXlsx(model, template);
+      const xlsx = await renderQuoteXlsx(model, template, {
+        confirmMissing: (message) => window.confirm(message),
+      });
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

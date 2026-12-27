@@ -7,7 +7,7 @@ import {
   clearResidualDynamicMerges,
   formatDate,
   moneyFormat,
-  prepareSnapshotProductImage,
+  preflightDocumentImages,
   preserveTemplatePackage,
   configureDocumentPrint,
   unmerge,
@@ -16,6 +16,7 @@ import {
 } from "../orders/orderXlsxRenderer.js";
 
 export type QuoteRenderOptions = {
+  confirmMissing?: (message: string) => boolean;
   prepareImage?: (
     url: string,
     row: number,
@@ -166,17 +167,17 @@ export async function renderQuoteXlsx(
     sheet.getCell(row, columns).numFmt = "0.000";
   });
   const productImages = (
-    await Promise.all(
-      model.items.map((item, index) =>
-        options.prepareImage
-          ? options.prepareImage(item.imageUrl, layout.productStart + index)
-          : prepareSnapshotProductImage(
-              item.imageUrl,
-              item.sku,
-              layout.productStart + index,
-            ),
-      ),
-    )
+    options.prepareImage
+      ? await Promise.all(
+          model.items.map((item, index) =>
+            options.prepareImage!(item.imageUrl, layout.productStart + index),
+          ),
+        )
+      : await preflightDocumentImages(
+          model.items,
+          layout.productStart,
+          options.confirmMissing,
+        )
   ).filter((image): image is PreparedProductImage => Boolean(image));
 
   sheet.pageSetup.printArea = `A1:${columns === 9 ? "I" : "H"}${layout.lastProductRow}`;

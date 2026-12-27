@@ -1312,7 +1312,11 @@ const CommercialLine = memo(function CommercialLine({
       {showCustomerCode && orderTemplate && customerCodeCell}
       {!stacked && <td {...pinnedCell(offsets.length - 1)}>{nameField}</td>}
       <td>
-        <ProductSnapshotImage sku={item.sku} imageUrl={product.image_url} />
+        <ProductSnapshotImage
+          itemId={item.id}
+          sku={item.sku}
+          imageUrl={product.image_url}
+        />
       </td>
       {orderTemplate && (
         <td>

@@ -4,7 +4,7 @@ import {
   applyStyle,
   captureStyle,
   clearResidualDynamicMerges,
-  prepareSnapshotProductImage,
+  preflightDocumentImages,
   prepareProductImage,
   preserveTemplatePackage,
   unmerge,
@@ -36,6 +36,7 @@ const wrappedLines = (text: string, width: number) =>
 export async function renderProductionXlsx(
   model: ProductionExportModel,
   template: ArrayBuffer,
+  options: { confirmMissing?: (message: string) => boolean } = {},
 ): Promise<ArrayBuffer> {
   if (!model.items.length)
     throw new Error("生产单没有已保存的产品项，无法导出。");
@@ -139,37 +140,14 @@ export async function renderProductionXlsx(
     sheet.getRow(2).height || 137,
     wrappedLines(model.marking.labeling_requirements, 35) * 14 + 10,
   );
-  const photos = await Promise.all(
-    model.items.map(async (item, index) => {
-      if (!item.imageUrl) {
-        // Same recovery the screen uses: website image, then the library's
-        // exact-SKU image. Read only; nothing is saved back.
-        const website = await prepareSnapshotProductImage(
-          "",
-          item.sku,
-          4 + index,
-        );
-        if (website) return { ...website, column: 3 };
-        const url = await libraryImageUrl(item.sku);
-        const library = url
-          ? await prepareProductImage(url, 4 + index)
-          : undefined;
-        return library && { ...library, column: 3 };
-      }
-      const image = await prepareSnapshotProductImage(
-        item.imageUrl,
-        item.sku,
-        4 + index,
-      );
-      if (!image)
-        throw new Error(
-          `产品 ${item.sku} 图片无法嵌入，请检查已保存图片后重试。`,
-        );
-      return { ...image, column: 3 };
-    }),
+  const photos = await preflightDocumentImages(
+    model.items,
+    4,
+    options.confirmMissing,
+    libraryImageUrl,
   );
   photos.forEach((image) => {
-    if (image) images.push(image);
+    if (image) images.push({ ...image, column: 3 });
   });
   sheet.pageSetup.printArea = `A1:H${requirementsRow}`;
   const output = await preserveTemplatePackage(

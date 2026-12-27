@@ -190,6 +190,7 @@ export function PhoneProducts({
   };
   const image = (item: DocumentLine) => (
     <ProductSnapshotImage
+      itemId={item.id}
       sku={item.sku}
       imageUrl={item.image}
       sizeClassName="dp-picture"

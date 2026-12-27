@@ -344,6 +344,7 @@ export function PackingItemsGrid({
         </td>
         <td className="p-2">
           <ProductSnapshotImage
+            itemId={item.id}
             sku={String(item.sku || "")}
             imageUrl={(item.product_snapshot as Row)?.image_url}
             sizeClassName="h-8 w-8"
@@ -566,6 +567,7 @@ export function PackingItemsGrid({
                       onClick={() => locate(String(item.id))}
                     >
                       <ProductSnapshotImage
+                        itemId={item.id}
                         sku={String(item.sku || "")}
                         imageUrl={(item.product_snapshot as Row)?.image_url}
                         sizeClassName="h-[30px] w-[30px] shrink-0"

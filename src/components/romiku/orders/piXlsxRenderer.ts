@@ -7,7 +7,7 @@ import {
   clearResidualDynamicMerges,
   formatDate,
   moneyFormat,
-  prepareSnapshotProductImage,
+  preflightDocumentImages,
   preserveTemplatePackage,
   configureDocumentPrint,
   type RowStyle,
@@ -87,6 +87,7 @@ const percentageLabel = (title: string, percentage: number) =>
 export async function renderPiXlsx(
   model: PiExportModel,
   template: ArrayBuffer,
+  options: { confirmMissing?: (message: string) => boolean } = {},
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
@@ -178,14 +179,10 @@ export async function renderPiXlsx(
     sheet.getCell(row, 10).numFmt = moneyFormat(model.currency);
   });
   const productImages = (
-    await Promise.all(
-      model.items.map((item, index) =>
-        prepareSnapshotProductImage(
-          item.imageUrl,
-          item.sku,
-          layout.productStart + index,
-        ),
-      ),
+    await preflightDocumentImages(
+      model.items,
+      layout.productStart,
+      options.confirmMissing,
     )
   ).filter((image): image is NonNullable<typeof image> => Boolean(image));
   const summary = (

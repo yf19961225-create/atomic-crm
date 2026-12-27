@@ -1,3 +1,4 @@
+import { archiveUrl, type ImageLine } from "../products/documentArchive.js";
 import ExcelJS from "exceljs";
 import JSZip from "jszip";
 import type { OrderExportModel } from "./orderExportModel.js";
@@ -264,6 +265,7 @@ export type PreparedProductImage = ImageDimensions & {
 export async function prepareProductImage(
   imageUrl: string,
   row: number,
+  archived = false,
 ): Promise<PreparedProductImage | undefined> {
   if (!imageUrl) return undefined;
   try {
@@ -274,15 +276,28 @@ export async function prepareProductImage(
         imageUrl,
       );
     const response = await fetch(
-      imageUrl.startsWith("data:") || directCdn
+      archived || imageUrl.startsWith("data:") || directCdn
         ? imageUrl
         : `/api/order-export-image?url=${encodeURIComponent(imageUrl)}`,
-      directCdn
-        ? { credentials: "omit", referrerPolicy: "no-referrer" }
-        : undefined,
+      {
+        signal: AbortSignal.timeout(12000),
+        ...(directCdn || archived
+          ? {
+              credentials: "omit" as const,
+              referrerPolicy: "no-referrer" as const,
+            }
+          : {}),
+      },
     );
     if (!response.ok) throw new Error(`image_http_${response.status}`);
     let blob = await response.blob();
+    if (
+      typeof createImageBitmap === "function" &&
+      /^image\/(png|jpe?g)$/i.test(blob.type)
+    ) {
+      const check = await createImageBitmap(blob);
+      check.close();
+    }
     if (!/^image\/(png|jpe?g)$/i.test(blob.type)) {
       const bitmap = await createImageBitmap(blob);
       const canvas = new OffscreenCanvas(bitmap.width, bitmap.height);
@@ -306,7 +321,7 @@ export async function prepareProductImage(
   } catch {
     console.warn("[order-xlsx] product snapshot image unavailable", {
       row,
-      imageUrl,
+      ...(archived ? {} : { imageUrl }),
     });
     return undefined;
   }
@@ -324,13 +339,14 @@ export async function prepareSnapshotProductImage(
   try {
     const response = await fetch(
       `/api/product-images?${new URLSearchParams({ skus: sku })}`,
+      { signal: AbortSignal.timeout(10000) },
     );
     if (response.ok) {
       const body = (await response.json()) as {
         images?: Record<string, string>;
       };
       const exact = body.images?.[sku];
-      if (exact && exact !== imageUrl) {
+      if (typeof exact === "string" && exact && exact !== imageUrl) {
         const recovered = await prepareProductImage(exact, row);
         if (recovered) return recovered;
       }
@@ -343,6 +359,77 @@ export async function prepareSnapshotProductImage(
       `产品 ${sku} 的已保存图片及同货号回退图片无法读取，请检查图片后重试导出。`,
     );
   return undefined;
+}
+
+// Resolve and validate once before writing the file. Keep row order even on failures.
+export async function preflightDocumentImages(
+  lines: ImageLine[],
+  start: number,
+  confirmMissing?: (message: string) => boolean,
+  library?: (sku: string) => Promise<string | undefined>,
+) {
+  const urls = await Promise.all(lines.map(archiveUrl));
+  const result: Array<PreparedProductImage | undefined> = Array(
+    lines.length,
+  ).fill(undefined);
+  let next = 0;
+  const cache = new Map<string, Promise<PreparedProductImage | undefined>>();
+  async function load(line: ImageLine, url: string | undefined, row: number) {
+    if (url) {
+      const saved = await prepareProductImage(url, row, true);
+      if (saved) return saved;
+    }
+    const image = await prepareSnapshotProductImage(
+      line.imageUrl,
+      line.sku,
+      row,
+    );
+    if (image || !library || !line.sku) return image;
+    const fallback = await library(line.sku);
+    return fallback ? prepareProductImage(fallback, row) : undefined;
+  }
+  async function work() {
+    while (next < lines.length) {
+      const index = next++;
+      const line = lines[index],
+        url = urls[index];
+      const key = JSON.stringify([url, line.sku, line.imageUrl]);
+      if (!cache.has(key))
+        cache.set(
+          key,
+          load(line, url, start + index).catch(() => undefined),
+        );
+      const image = await cache.get(key);
+      if (image) result[index] = { ...image, row: start + index };
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(6, lines.length) }, work));
+  const failed: string[] = [],
+    empty: string[] = [];
+  lines.forEach((line, index) => {
+    if (result[index]) return;
+    const label = `第 ${index + 1} 行（${line.sku || "无货号"}）`;
+    if (line.imageUrl || urls[index]) failed.push(label);
+    else empty.push(label);
+  });
+  if (failed.length)
+    throw new Error(
+      "图片检查未通过，已停止导出。无法读取图片的产品为" +
+        failed.join("、") +
+        (empty.length ? "。另有未配图产品" + empty.join("、") : "") +
+        "。请检查网络或产品库图片后重试。",
+    );
+  if (
+    empty.length &&
+    confirmMissing &&
+    !confirmMissing(
+      "以下产品没有匹配到图片，继续导出时图片栏将留空。\n" +
+        empty.join("、") +
+        "\n是否继续导出？",
+    )
+  )
+    throw new Error("已取消导出。");
+  return result;
 }
 
 const textPart = async (zip: JSZip, path: string) =>
@@ -583,6 +670,7 @@ export async function preserveTemplatePackage(
 export async function renderOrderXlsx(
   model: OrderExportModel,
   template: ArrayBuffer,
+  options: { confirmMissing?: (message: string) => boolean } = {},
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
@@ -686,14 +774,10 @@ export async function renderOrderXlsx(
     sheet.getCell(row, 10).numFmt = moneyFormat(model.currency);
   });
   const productImages = (
-    await Promise.all(
-      model.items.map((item, i) =>
-        prepareSnapshotProductImage(
-          item.imageUrl,
-          item.sku,
-          layout.productStart + i,
-        ),
-      ),
+    await preflightDocumentImages(
+      model.items,
+      layout.productStart,
+      options.confirmMissing,
     )
   ).filter((image): image is PreparedProductImage => Boolean(image));
   const amounts = new Map(model.moneyRows.map((row) => [row.key, row.amount]));

@@ -1,3 +1,4 @@
+import { archiveId } from "../products/documentArchive.js";
 import { cartonCbmFromPacking } from "../commercial/commercialLineItems";
 import type { ContactSnapshot } from "../orders/orderExportSnapshot";
 import { packingContactSnapshot } from "./packingExportSnapshot";
@@ -22,6 +23,7 @@ export type PackingExportItem = {
   position: number;
   sku: string;
   name: string;
+  archiveId?: string;
   imageUrl: string;
   specification: string;
   cartons: number;
@@ -94,6 +96,7 @@ export function normalizePackingExportModel(
         position: index + 1,
         sku: String(item.sku || ""),
         name: String(product.name || ""),
+        ...(archiveId(item.id) ? { archiveId: archiveId(item.id) } : {}),
         imageUrl: String(product.image_url || ""),
         specification: String(product.specification || ""),
         cartons: numeric(item.cartons),

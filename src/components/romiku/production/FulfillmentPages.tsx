@@ -563,7 +563,9 @@ function FulfillmentEditor({
         normalizeProductionExportModel(saved.data, savedItems),
       );
       const { renderProductionXlsx } = await import("./productionXlsxRenderer");
-      const xlsx = await renderProductionXlsx(model, template);
+      const xlsx = await renderProductionXlsx(model, template, {
+        confirmMissing: (message) => window.confirm(message),
+      });
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -588,7 +590,9 @@ function FulfillmentEditor({
       const { renderPackingXlsx } = await import(
         "../packing/packingXlsxRenderer"
       );
-      const xlsx = await renderPackingXlsx(model, template);
+      const xlsx = await renderPackingXlsx(model, template, {
+        confirmMissing: (message) => window.confirm(message),
+      });
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

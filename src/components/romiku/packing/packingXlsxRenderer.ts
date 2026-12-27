@@ -5,7 +5,7 @@ import {
   quantityNumberFormat,
   captureStyle,
   clearResidualDynamicMerges,
-  prepareSnapshotProductImage,
+  preflightDocumentImages,
   preserveTemplatePackage,
   configureDocumentPrint,
   unmerge,
@@ -65,6 +65,7 @@ const styleForProductRow = (
 export async function renderPackingXlsx(
   model: PackingExportModel,
   template: ArrayBuffer,
+  options: { confirmMissing?: (message: string) => boolean } = {},
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
@@ -178,14 +179,10 @@ export async function renderPackingXlsx(
     },
   );
   const productImages = (
-    await Promise.all(
-      model.items.map((item, index) =>
-        prepareSnapshotProductImage(
-          item.imageUrl,
-          item.sku,
-          PRODUCT_START + index,
-        ),
-      ),
+    await preflightDocumentImages(
+      model.items,
+      PRODUCT_START,
+      options.confirmMissing,
     )
   ).filter((image): image is PreparedProductImage => Boolean(image));
   sheet.pageSetup.printArea = `A1:P${layout.lastSummaryRow}`;

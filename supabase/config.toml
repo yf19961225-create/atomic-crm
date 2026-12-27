@@ -176,3 +176,7 @@ verify_jwt = false
 [functions.romiku-reminders]
 # The function authenticates scheduler requests and user tests separately.
 verify_jwt = false
+
+[functions.romiku-document-images]
+# The scheduler uses the per-project Vault token checked by romiku_claim_images.
+verify_jwt = false

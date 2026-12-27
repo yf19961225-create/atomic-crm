@@ -351,6 +351,7 @@ export function ProductionWorkbench({
         </td>
         <td className="p-3">
           <ProductSnapshotImage
+            itemId={line.id}
             sku={line.sku}
             imageUrl={line.product_snapshot?.image_url}
             sizeClassName="size-12"

@@ -1,3 +1,4 @@
+import { archiveId } from "../products/documentArchive.js";
 import {
   lineAmount,
   type CommercialItem,
@@ -22,6 +23,7 @@ export type OrderExportModel = {
     sku: string;
     customerCode: string;
     name: string;
+    archiveId?: string;
     imageUrl: string;
     specification: string;
     cartons: number;
@@ -115,6 +117,7 @@ export function normalizeOrderExportModel(
           sku: text(item.sku),
           customerCode: text(item.customer_code),
           name: text(product.name),
+          ...(archiveId(item.id) ? { archiveId: archiveId(item.id) } : {}),
           imageUrl: text(product.image_url),
           specification: text(product.specification),
           cartons: number(packing.cartons),

@@ -720,7 +720,9 @@ function DocumentEditor({
         response.arrayBuffer(),
       );
       const { renderOrderXlsx } = await import("./orderXlsxRenderer");
-      const xlsx = await renderOrderXlsx(model, template);
+      const xlsx = await renderOrderXlsx(model, template, {
+        confirmMissing: (message) => window.confirm(message),
+      });
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -744,7 +746,9 @@ function DocumentEditor({
         response.arrayBuffer(),
       );
       const { renderPiXlsx } = await import("./piXlsxRenderer");
-      const xlsx = await renderPiXlsx(model, template);
+      const xlsx = await renderPiXlsx(model, template, {
+        confirmMissing: (message) => window.confirm(message),
+      });
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

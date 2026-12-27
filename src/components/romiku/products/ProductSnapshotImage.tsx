@@ -1,3 +1,4 @@
+import { archiveId, archiveUrl } from "./documentArchive";
 import { useCallback, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ProductCandidateImage } from "./ProductCandidateImage";
@@ -59,7 +60,12 @@ function batchedWebsiteImage(sku: string, refresh = false) {
   });
 }
 
-type Props = { sku?: string | null; imageUrl: unknown; sizeClassName?: string };
+type Props = {
+  itemId?: unknown;
+  sku?: string | null;
+  imageUrl: unknown;
+  sizeClassName?: string;
+};
 
 // Recovery is display-only. Never persist replacements into historical snapshots.
 async function exactCandidates(sku: string, signal: AbortSignal) {
@@ -93,15 +99,37 @@ async function exactCandidates(sku: string, signal: AbortSignal) {
 
 type ImageRecovery = Awaited<ReturnType<typeof exactCandidates>>;
 
-function SnapshotImage({ sku, imageUrl, sizeClassName = "h-9 w-9" }: Props) {
+function SnapshotImage({
+  itemId,
+  sku,
+  imageUrl,
+  sizeClassName = "h-9 w-9",
+}: Props) {
   const primary = sanityProductImageUrls([
     { url: typeof imageUrl === "string" ? imageUrl : undefined },
   ])[0];
-  const [needsRecovery, setNeedsRecovery] = useState(!primary);
+  const id = archiveId(itemId);
+  const archive = useQuery({
+    queryKey: ["document-image", id, sku, imageUrl],
+    enabled: !!id,
+    queryFn: async () =>
+      (await archiveUrl({
+        archiveId: id,
+        sku: sku ?? "",
+        imageUrl: typeof imageUrl === "string" ? imageUrl : "",
+      })) ?? null,
+    staleTime: (q) => (q.state.data ? 15 * 60 * 1000 : 60000),
+    refetchInterval: (q) => (q.state.data ? 15 * 60 * 1000 : false),
+    retry: false,
+  });
+  const [needsRecovery, setNeedsRecovery] = useState(!primary && !id);
   const exhausted = useCallback(() => setNeedsRecovery(true), []);
   const recovery = useQuery<ImageRecovery>({
     queryKey: ["product-image-recovery", sku],
-    enabled: !!sku && needsRecovery,
+    enabled:
+      !!sku &&
+      (needsRecovery || (!primary && !archive.data)) &&
+      !archive.isLoading,
     retry: false,
     // A SKU may be published while this document is open. Only a hit is fresh.
     staleTime: (query) =>
@@ -129,15 +157,20 @@ function SnapshotImage({ sku, imageUrl, sizeClassName = "h-9 w-9" }: Props) {
   return (
     <ProductCandidateImage
       sku={sku ?? ""}
-      candidates={sanityProductImageUrls([
-        { url: primary },
-        ...(recovery.data?.candidates ?? []).map((url) => ({ url })),
-      ])}
+      candidates={
+        archive.isLoading
+          ? []
+          : sanityProductImageUrls([
+              { url: archive.data ?? undefined },
+              { url: primary },
+              ...(recovery.data?.candidates ?? []).map((url) => ({ url })),
+            ])
+      }
       websiteUrl={recovery.data?.websiteUrl}
       alt={`${sku || "产品"} 图片`}
       sizeClassName={sizeClassName}
-      pending={recovery.isLoading}
-      onExhausted={exhausted}
+      pending={archive.isLoading || recovery.isLoading}
+      onExhausted={archive.isLoading ? undefined : exhausted}
     />
   );
 }
@@ -145,7 +178,7 @@ function SnapshotImage({ sku, imageUrl, sizeClassName = "h-9 w-9" }: Props) {
 export function ProductSnapshotImage(props: Props) {
   return (
     <SnapshotImage
-      key={`${props.sku ?? ""}\u0000${String(props.imageUrl ?? "")}`}
+      key={`${String(props.itemId)}-${props.sku ?? ""}\u0000${String(props.imageUrl ?? "")}`}
       {...props}
     />
   );
