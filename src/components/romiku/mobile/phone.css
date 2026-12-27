@@ -424,6 +424,54 @@
   margin-bottom: 13px;
   display: block;
 }
+.ph-order-filters {
+  display: flex;
+  gap: 8px;
+  margin: 0 0 12px;
+  flex-wrap: wrap;
+}
+.ph-order-filters [role="group"] {
+  display: flex;
+  flex: 1 0 164px;
+  padding: 3px;
+  background: #ebeaf6;
+  border-radius: 14px;
+}
+.ph-order-filters button {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+  color: #595976;
+  min-height: 38px;
+  border-radius: 11px;
+}
+.ph-order-filters button[aria-pressed="true"] {
+  background: #fff;
+  color: var(--plum);
+  box-shadow: 0 2px 5px #23205d12;
+}
+.ph-order-filters label {
+  position: relative;
+  flex: 1 1 104px;
+}
+.ph-order-filters select {
+  appearance: none;
+  width: 100%;
+  height: 44px;
+  padding: 0 30px 0 12px;
+  color: #363459;
+  background: #fff;
+  border: 1px solid #e4e2f1;
+  border-radius: 14px;
+  font-size: 16px;
+}
+.ph-order-filters svg {
+  position: absolute;
+  right: 10px;
+  top: 14px;
+  pointer-events: none;
+  color: var(--muted);
+}
 .ph-order b {
   overflow-wrap: anywhere;
 }

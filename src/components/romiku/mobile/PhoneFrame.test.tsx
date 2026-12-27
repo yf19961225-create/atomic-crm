@@ -118,3 +118,96 @@ it("shows both open children on a single completed-order review", async () => {
       .element(screen.getByRole("link", { name: new RegExp(i.number) }))
       .toHaveAttribute("href", "/production/" + i.id);
 });
+
+const orderRows = [
+  {
+    id: "c",
+    name: "已交付客户",
+    number: "OD-03",
+    mine: true,
+    status: "completed",
+    remaining: 0,
+  },
+  {
+    id: "b",
+    name: "同事客户",
+    number: "OD-02",
+    mine: false,
+    status: "in_production",
+    remaining: 500,
+  },
+  {
+    id: "a",
+    name: "共同负责",
+    number: "OD-01",
+    mine: true,
+    status: "ready_to_ship",
+    remaining: 300,
+  },
+].map((o) => ({ ...o, total: 500, currency: "CNY" }));
+const phone = (admin: boolean, route = "/?phone=orders") => {
+  const data = {
+    ...s,
+    allOrders: admin,
+    orders: admin ? orderRows : orderRows.filter((o) => o.mine),
+  };
+  return render(
+    <MemoryRouter initialEntries={[route]}>
+      <PhoneView
+        s={data}
+        now={now}
+        change={vi.fn()}
+        save={vi.fn()}
+        mark={vi.fn()}
+        refresh={vi.fn()}
+      >
+        原工作台
+      </PhoneView>
+    </MemoryRouter>,
+  );
+};
+it("defaults to all admin orders with open ones first, combines scope, status and search", async () => {
+  const page = await phone(true);
+  const ids = () =>
+    Array.from(document.querySelectorAll(".ph-order"), (el) =>
+      el.getAttribute("href"),
+    );
+  expect(ids()).toEqual(["/orders/b", "/orders/a", "/orders/c"]);
+  await page.getByRole("button", { name: "我的订单" }).click();
+  expect(ids()).toEqual(["/orders/a", "/orders/c"]);
+  await page
+    .getByRole("combobox", { name: "订单状态" })
+    .selectOptions("ready_to_ship");
+  expect(ids()).toEqual(["/orders/a"]);
+  await page.getByRole("button", { name: "全部订单" }).click();
+  await page.getByRole("searchbox").fill("od-02");
+  expect(ids()).toEqual([]);
+  await page
+    .getByRole("combobox", { name: "订单状态" })
+    .selectOptions("in_production");
+  expect(ids()).toEqual(["/orders/b"]);
+});
+it("leaves staff with their own list, no scope switch and the existing full list link", async () => {
+  const page = await phone(false);
+  await expect
+    .element(page.getByRole("heading", { name: "我的订单" }))
+    .toBeVisible();
+  await expect
+    .element(page.getByRole("link", { name: "全部订单" }))
+    .toHaveAttribute("href", "/orders");
+  expect(page.getByRole("button", { name: "全部订单" }).query()).toBeNull();
+  expect(document.querySelector(".ph-order")?.getAttribute("href")).toBe(
+    "/orders/a",
+  );
+});
+it.each([
+  [true, "全部待收款", "800.00"],
+  [false, "我的待收款", "300.00"],
+] as const)(
+  "shows the correct receivables scope for admin=%s",
+  async (admin, label, total) => {
+    const page = await phone(admin, "/");
+    await expect.element(page.getByText(label)).toBeVisible();
+    expect(document.querySelector(".ph-amount")?.textContent).toContain(total);
+  },
+);

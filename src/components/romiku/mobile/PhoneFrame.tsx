@@ -7,6 +7,7 @@ import {
   Boxes,
   CalendarDays,
   ChevronRight,
+  ChevronDown,
   CircleUserRound,
   ClipboardList,
   Factory,
@@ -41,6 +42,7 @@ import {
   DialogDescription,
 } from "@/components/ui/dialog";
 import { getSupabaseClient } from "@/components/atomic-crm/providers/supabase/supabase";
+import { workflowStatusLabels } from "../shared/workflowStatus";
 import { documentStatusLabel } from "../commercialLabels";
 import {
   agenda,
@@ -190,7 +192,8 @@ function Today({ s, rows, now }: { s: Source; rows: Row[]; now: number }) {
           }}
           aria-label={hidden ? "显示金额" : "隐藏金额"}
         >
-          我的待收款 {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
+          {s.allOrders ? "全部待收款" : "我的待收款"}{" "}
+          {hidden ? <EyeOff size={16} /> : <Eye size={16} />}
         </button>
         <Link className="ph-amount" to="/receivables">
           {hidden
@@ -227,18 +230,68 @@ function Today({ s, rows, now }: { s: Source; rows: Row[]; now: number }) {
     </>
   );
 }
+const closedOrders = new Set(["completed", "cancelled", "voided"]);
 function Orders({ s }: { s: Source }) {
   const [term, set] = useState("");
-  const matches = s.orders.filter((o) =>
-    (o.name + " " + o.number).toLowerCase().includes(term.trim().toLowerCase()),
-  );
+  const [mineOnly, setMineOnly] = useState(false);
+  const [status, setStatus] = useState("");
+  const query = term.trim().toLowerCase();
+  const matches = s.orders
+    .filter(
+      (o) =>
+        (!s.allOrders || !mineOnly || o.mine) &&
+        (!status || o.status === status) &&
+        (o.name + " " + o.number).toLowerCase().includes(query),
+    )
+    .sort(
+      (a, b) =>
+        Number(closedOrders.has(a.status)) - Number(closedOrders.has(b.status)),
+    );
   return (
     <>
       <div className="ph-heading">
-        <h1>我的订单</h1>
+        <h1>
+          {s.allOrders ? "订单" : "我的订单"}{" "}
+          <em aria-hidden>{matches.length}</em>
+        </h1>
         <Link to="/orders">
-          全部订单 <ChevronRight size={16} />
+          {s.allOrders ? "完整列表" : "全部订单"} <ChevronRight size={16} />
         </Link>
+      </div>
+      <div className="ph-order-filters">
+        {s.allOrders && (
+          <div role="group" aria-label="订单范围">
+            <button
+              type="button"
+              aria-pressed={!mineOnly}
+              onClick={() => setMineOnly(false)}
+            >
+              全部订单
+            </button>
+            <button
+              type="button"
+              aria-pressed={mineOnly}
+              onClick={() => setMineOnly(true)}
+            >
+              我的订单
+            </button>
+          </div>
+        )}
+        <label>
+          <select
+            aria-label="订单状态"
+            value={status}
+            onChange={(e) => setStatus(e.target.value)}
+          >
+            <option value="">全部状态</option>
+            {Object.keys(workflowStatusLabels.order).map((key) => (
+              <option key={key} value={key}>
+                {documentStatusLabel(key)}
+              </option>
+            ))}
+          </select>
+          <ChevronDown aria-hidden size={16} />
+        </label>
       </div>
       <label className="ph-search">
         <Search size={17} />

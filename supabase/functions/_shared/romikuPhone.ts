@@ -49,6 +49,7 @@ export type Entry = {
 };
 export type State = { seen?: boolean; done?: boolean; snooze?: string | null };
 export type Order = {
+  mine?: boolean;
   id: string;
   number: string;
   name: string;
@@ -62,6 +63,7 @@ export type Source = {
   prefs: Prefs;
   states: Record<string, State>;
   orders: Order[];
+  allOrders?: boolean;
   publicKey?: string;
   uid?: string;
   history?: { kind: Kind; at: string; review?: boolean }[];
