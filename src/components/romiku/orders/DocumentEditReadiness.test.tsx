@@ -1,4 +1,10 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+
+// These tests exercise the desktop table unless they request a phone viewport.
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
 import { render } from "vitest-browser-react";
 import { CoreAdminContext } from "ra-core";
 import rawFakeRestDataProvider from "ra-data-fakerest";
@@ -155,3 +161,41 @@ it.each(["pi", "order"] as const)(
 );
 
 beforeEach(() => sessionStorage.clear());
+
+it.each(["pi", "order"] as const)(
+  "%s phone product saves changed price only on explicit submission",
+  async (kind) => {
+    await page.viewport(390, 844);
+    try {
+      const { screen, release, provider } = await setup(kind);
+      release();
+      const row = screen.getByRole("button", { name: "展开明细 SAVED" });
+      await row.click();
+      await expect
+        .element(screen.getByText("Saved specification", { exact: true }))
+        .toBeVisible();
+      await screen.getByText("更多⌄", { exact: true }).click();
+      await screen.getByRole("tab", { name: "采购方与详情" }).click();
+      await screen.getByRole("tab", { name: "产品明细" }).click();
+      await screen.getByRole("button", { name: "编辑", exact: true }).click();
+      const edit = screen.getByRole("button", { name: "编辑明细 SAVED" });
+      await edit.click();
+      await screen.getByLabelText("单价", { exact: true }).fill("12");
+      await screen.getByRole("button", { name: "完成编辑" }).click();
+      const read = async () =>
+        (await provider.getOne("romiku_" + kind + "_items", { id: "line" }))
+          .data.unit_price;
+      expect(await read()).toBe(8);
+      await edit.click();
+      await screen.getByRole("button", { name: "保存整单" }).click();
+      await expect.poll(read).toBe(12);
+      await expect
+        .element(
+          screen.getByRole("button", { name: /^(展开|收起)明细 SAVED$/ }),
+        )
+        .toBeVisible();
+    } finally {
+      await page.viewport(1280, 900);
+    }
+  },
+);

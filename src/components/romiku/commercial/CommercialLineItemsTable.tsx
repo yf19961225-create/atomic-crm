@@ -1,3 +1,9 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  PhoneFields,
+  PhoneProducts,
+  type DocumentLine,
+} from "../mobile/DocumentProducts";
 import { normalizeSpecificationDisplay } from "../quotes/normalizeSpecificationDisplay";
 import { RequestedQuantity } from "../quotes/RequestedQuantity";
 import {
@@ -15,7 +21,7 @@ import {
   DragDropContext,
   Draggable,
   Droppable,
-  type DropResult,
+  type DraggableProvided,
 } from "@hello-pangea/dnd";
 import { useDataProvider, useEvent } from "ra-core";
 import { Button } from "@/components/ui/button";
@@ -53,10 +59,11 @@ const MAX_PASTED_SKUS = 100;
 
 // The horizontal scroller traps CSS sticky positioning. Move just the original
 // header vertically so the table still owns column sizing and horizontal scroll.
-function useCommercialTableLayout() {
+function useCommercialTableLayout(phone: boolean) {
   const [stacked, setStacked] = useState(false);
   const ref = useRef<HTMLTableElement>(null);
   useLayoutEffect(() => {
+    if (phone) return;
     const table = ref.current;
     const head = table?.tHead;
     if (!table || !head) return;
@@ -93,7 +100,7 @@ function useCommercialTableLayout() {
       window.removeEventListener("scroll", update);
       window.removeEventListener("resize", update);
     };
-  }, []);
+  }, [phone]);
   return { tableRef: ref, stacked };
 }
 
@@ -131,6 +138,8 @@ export function CommercialLineItemsTable({
   orderCustomerCodeVisible = false,
   onOrderCustomerCodeVisibleChange,
   focusBlankOnEdit = false,
+  phoneSettings,
+  phoneSave,
 }: {
   kind: CommercialDocumentKind;
   documentId: string;
@@ -151,6 +160,8 @@ export function CommercialLineItemsTable({
   onOrderCustomerCodeVisibleChange?: (visible: boolean) => void;
   /** Put the cursor in the new-product SKU box as soon as editing starts. */
   focusBlankOnEdit?: boolean;
+  phoneSettings?: React.ReactNode;
+  phoneSave?: { run: () => void; disabled: boolean };
 }) {
   const compactQuote = kind === "quote";
   const quoteFxActive = compactQuote && quoteFxEnabled;
@@ -185,7 +196,10 @@ export function CommercialLineItemsTable({
     if (!editable) setCommercialPriceDrafts({});
   }, [editable]);
   const [manualEntry, setManualEntry] = useState(false);
-  const { tableRef, stacked } = useCommercialTableLayout();
+  const phone = useIsMobile();
+  const [active, select] = useState<string | null>(null);
+  const { tableRef, stacked: measuredStack } = useCommercialTableLayout(phone);
+  const stacked = !phone && measuredStack;
   const [blankId, setBlankId] = useState(0);
   const blankSkuRef = useRef<HTMLInputElement | null>(null);
   // Only a committed entry or paste replaces the blank row. Reveal it before
@@ -210,6 +224,13 @@ export function CommercialLineItemsTable({
   const orderedItems = orderedCommercialItems(items);
   useEffect(() => {
     if (!focusTarget) return;
+    if (phone) {
+      const target = focusTarget === "blank" ? null : focusTarget.slice(5);
+      if (active !== target) {
+        select(target);
+        return;
+      }
+    }
     const element =
       focusTarget === "blank"
         ? blankSkuRef.current
@@ -220,7 +241,7 @@ export function CommercialLineItemsTable({
     element.focus();
     pendingFocus.current = null;
     setFocusTarget(null);
-  }, [focusTarget, blankId, items]);
+  }, [focusTarget, blankId, items, phone, active]);
   const requestFocus = (target: string) => {
     pendingFocus.current = target;
     setFocusTarget(target);
@@ -413,7 +434,10 @@ export function CommercialLineItemsTable({
     });
     await onChanged();
   });
-  const onDragEnd = async (result: DropResult) => {
+  const onDragEnd = async (result: {
+    source: { index: number };
+    destination: { index: number } | null;
+  }) => {
     if (
       result.destination == null ||
       result.destination.index === result.source.index
@@ -469,6 +493,105 @@ export function CommercialLineItemsTable({
         .delete(adapter.resource, { id: item.id, previousData: item })
         .then(onChanged);
   });
+  const blankField = (
+    <ProductLibraryLookup
+      wideCommercial
+      onSearchChange={(value) =>
+        onBlankRowsDirtyChange?.(Boolean(value.trim()))
+      }
+      specificationMode={orderTemplate ? "none" : "all"}
+      captureQuotePacking
+      documentLanguage={documentLanguage}
+      inputRef={(element) => {
+        blankSkuRef.current = element;
+      }}
+      onSelected={(snapshot) => void createDraft(snapshot, "name")}
+      manualEntry={manualEntry}
+      onManualEntryChange={setManualEntry}
+      onPasteSkus={(skus) => void addPastedSkus(skus)}
+      onManualSku={(sku, advance) =>
+        void createDraft({ sku }, advance ? "blank" : undefined)
+      }
+    />
+  );
+  const renderLine = (
+    item: CommercialItem,
+    itemIndex: number,
+    visibleIndex: number,
+  ) => {
+    const lineId = String(item.id);
+    return (
+      <CommercialLine
+        key={item.id}
+        item={item}
+        index={itemIndex}
+        phone={phone}
+        visibleIndex={visibleIndex}
+        layout={layout}
+        currency={currency}
+        documentLanguage={documentLanguage}
+        editable={editable}
+        quoteFxRate={quoteFxRate}
+        websiteSourceQuote={websiteSourceQuote}
+        duplicateRow={duplicateOf.get(lineId)}
+        inSession={!!onItemsChange}
+        save={save}
+        remove={
+          phone
+            ? (value) => {
+                select(null);
+                remove(value);
+              }
+            : remove
+        }
+        copy={
+          phone
+            ? (value) => {
+                select(null);
+                return copy(value);
+              }
+            : copy
+        }
+        advanceRow={advanceRow}
+        isEntryKey={isEntryKey}
+        setDrawer={
+          phone
+            ? (value) => {
+                select(null);
+                setDrawer(value);
+              }
+            : setDrawer
+        }
+        rowNameRefs={rowNameRefs}
+        rowSkuRefs={rowSkuRefs}
+        quoteSpecificationDraft={quoteSpecificationDrafts[lineId]}
+        setQuoteSpecificationDrafts={setQuoteSpecificationDrafts}
+        quoteCbmDraft={quoteCbmDrafts[lineId]}
+        setQuoteCbmDrafts={setQuoteCbmDrafts}
+        quoteCnyDraft={quoteCnyDrafts[lineId]}
+        setQuoteCnyDrafts={setQuoteCnyDrafts}
+        quoteUsdDraft={quoteUsdDrafts[lineId]}
+        setQuoteUsdDrafts={setQuoteUsdDrafts}
+        commercialPriceDraft={commercialPriceDrafts[lineId]}
+        setCommercialPriceDrafts={setCommercialPriceDrafts}
+      />
+    );
+  };
+  const customerSetting = !compactQuote && (
+    <label className="flex items-center gap-2">
+      <input
+        type="checkbox"
+        checked={showCustomerCode}
+        disabled={!editable}
+        onChange={(event) =>
+          orderTemplate
+            ? onOrderCustomerCodeVisibleChange?.(event.target.checked)
+            : setLocalShowCustomerCode(event.target.checked)
+        }
+      />
+      显示客户货号
+    </label>
+  );
   return (
     <section
       className={
@@ -478,198 +601,238 @@ export function CommercialLineItemsTable({
             "commercial-lines commercial-lines-readonly min-w-0 space-y-3"
       }
     >
-      {!compactQuote && (
-        <label className="flex items-center gap-2">
-          <input
-            type="checkbox"
-            checked={showCustomerCode}
-            disabled={!editable}
-            onChange={(event) =>
-              orderTemplate
-                ? onOrderCustomerCodeVisibleChange?.(event.target.checked)
-                : setLocalShowCustomerCode(event.target.checked)
+      {phone ? (
+        <>
+          <PhoneProducts
+            active={active}
+            select={select}
+            save={phoneSave}
+            settings={
+              (phoneSettings || customerSetting) && (
+                <>
+                  {phoneSettings}
+                  {customerSetting}
+                </>
+              )
+            }
+            summary={
+              !compactQuote && (
+                <>
+                  <b>
+                    {currency} {totals.subtotal.toFixed(2)}
+                  </b>
+                  <span>
+                    产品小计 · {totals.cartons} 箱 · 共 {totals.quantity} 件
+                  </span>
+                </>
+              )
+            }
+            lines={orderedItems.map((item): DocumentLine => {
+              const product = item.product_snapshot ?? {};
+              const packing = item.packing_snapshot ?? {};
+              const price = compactQuote
+                ? savedQuotePriceText(item)
+                : savedPriceText(item);
+              const amount = lineAmount(item.quantity, item.unit_price).toFixed(
+                2,
+              );
+              const duplicate = duplicateOf.get(String(item.id));
+              return {
+                id: String(item.id),
+                sku: item.sku,
+                name: product.name,
+                image: product.image_url,
+                secondary:
+                  compactQuote && formatQuoteCbm(packing)
+                    ? "CBM " + formatQuoteCbm(packing)
+                    : showCustomerCode && item.customer_code
+                      ? "客户货号 · " + item.customer_code
+                      : undefined,
+                caption: compactQuote
+                  ? packing.qty_per_carton
+                    ? packing.qty_per_carton + " 件 / 箱"
+                    : "装箱数 —"
+                  : item.quantity + " × " + (price || "—"),
+                value: !price
+                  ? "待填单价"
+                  : currency + " " + (compactQuote ? price : amount),
+                warning:
+                  duplicate !== undefined
+                    ? "与第 " + duplicate + " 行货号相同"
+                    : undefined,
+                fields: [
+                  ["客户货号", showCustomerCode ? item.customer_code : null],
+                  [
+                    "产品规格",
+                    compactQuote
+                      ? normalizeSpecificationDisplay(product.specification)
+                      : product.specification,
+                  ],
+                  ["箱数", compactQuote ? null : packing.cartons],
+                  ["每箱数量", packing.qty_per_carton],
+                  [compactQuote ? "报价数量" : "总数量", item.quantity],
+                  ["包装", packing.description],
+                  ["要求", item.requirement],
+                  [
+                    "询价数量",
+                    compactQuote && websiteSourceQuote
+                      ? item.requested_quantity_snapshot
+                      : null,
+                  ],
+                  [
+                    "人民币单价",
+                    quoteFxActive ? item.source_cny_unit_price : null,
+                  ],
+                  ["单价", price],
+                  ["CBM", compactQuote ? formatQuoteCbm(packing) : null],
+                  ["备注", item.notes],
+                ],
+              };
+            })}
+            editor={
+              editable ? (i) => renderLine(orderedItems[i], i, i) : undefined
+            }
+            move={(from, to) =>
+              void onDragEnd({
+                source: { index: from },
+                destination: { index: to },
+              })
             }
           />
-          显示客户货号
-        </label>
-      )}
-      <div
-        className="romiku-items-scroll"
-        data-stacked={stacked || undefined}
-        style={{ "--frozen-width": `${pinnedWidth}px` } as CSSProperties}
-      >
-        <DragDropContext onDragEnd={onDragEnd}>
-          <Droppable droppableId="commercial-lines">
-            {(provided) => (
-              <table
-                ref={tableRef}
-                className="romiku-items-table w-full table-fixed text-sm"
-                style={{ minWidth }}
-              >
-                <colgroup>
-                  {columns.map(([header, width]) => (
-                    <col
-                      key={header}
-                      style={{ width: `${(100 * width) / minWidth}%` }}
-                    />
-                  ))}
-                </colgroup>
-                <thead>
-                  <tr>
-                    {columns.map(([header], index) => (
-                      <th
-                        scope="col"
-                        {...pinnedCell(index)}
-                        className={
-                          index >= summaryLabelSpan &&
-                          (compactQuote || index < columns.length - 1)
-                            ? "p-2 text-right"
-                            : "p-2 text-left"
-                        }
-                        key={header}
-                      >
-                        {header}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody ref={provided.innerRef} {...provided.droppableProps}>
-                  {visibleRows.map((row, visibleIndex) => {
-                    if (row.kind === "empty") {
-                      return (
-                        <tr
-                          className="scroll-mb-3 border-t bg-muted/20"
-                          key={`draft-${row.row.id}`}
-                        >
-                          {separateHandle && (
-                            <td
-                              {...pinnedCell(0)}
-                              className="p-2 text-muted-foreground"
-                            >
-                              —
-                            </td>
-                          )}
-                          <td
-                            {...pinnedCell(skuIndex - 1)}
-                            className="text-muted-foreground"
+          {editable && (
+            <div key={blankId} className="dp-add">
+              <strong>添加产品</strong>
+              {blankField}
+              <small>支持粘贴多行货号</small>
+            </div>
+          )}
+        </>
+      ) : (
+        <>
+          {customerSetting}
+          <div
+            className="romiku-items-scroll"
+            data-stacked={stacked || undefined}
+            style={{ "--frozen-width": `${pinnedWidth}px` } as CSSProperties}
+          >
+            <DragDropContext onDragEnd={onDragEnd}>
+              <Droppable droppableId="commercial-lines">
+                {(provided) => (
+                  <table
+                    ref={tableRef}
+                    className="romiku-items-table w-full table-fixed text-sm"
+                    style={{ minWidth }}
+                  >
+                    <colgroup>
+                      {columns.map(([header, width]) => (
+                        <col
+                          key={header}
+                          style={{ width: `${(100 * width) / minWidth}%` }}
+                        />
+                      ))}
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        {columns.map(([header], index) => (
+                          <th
+                            scope="col"
+                            {...pinnedCell(index)}
+                            className={
+                              index >= summaryLabelSpan &&
+                              (compactQuote || index < columns.length - 1)
+                                ? "p-2 text-right"
+                                : "p-2 text-left"
+                            }
+                            key={header}
                           >
-                            {visibleIndex + 1}
+                            {header}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody ref={provided.innerRef} {...provided.droppableProps}>
+                      {visibleRows.map((row, visibleIndex) => {
+                        if (row.kind === "empty") {
+                          return (
+                            <tr
+                              className="scroll-mb-3 border-t bg-muted/20"
+                              key={`draft-${row.row.id}`}
+                            >
+                              {separateHandle && (
+                                <td
+                                  {...pinnedCell(0)}
+                                  className="p-2 text-muted-foreground"
+                                >
+                                  —
+                                </td>
+                              )}
+                              <td
+                                {...pinnedCell(skuIndex - 1)}
+                                className="text-muted-foreground"
+                              >
+                                {visibleIndex + 1}
+                              </td>
+                              <td {...pinnedCell(skuIndex)} className="p-1">
+                                {blankField}
+                              </td>
+                              {columns
+                                .slice(skuIndex + 1)
+                                .map(([header], i) => (
+                                  <td
+                                    key={header}
+                                    {...pinnedCell(i + skuIndex + 1)}
+                                  />
+                                ))}
+                            </tr>
+                          );
+                        }
+                        return renderLine(
+                          row.item,
+                          row.itemIndex,
+                          visibleIndex,
+                        );
+                      })}
+                      {provided.placeholder}
+                    </tbody>
+                    {!compactQuote && (
+                      <tfoot>
+                        <tr className="border-t font-semibold">
+                          <td
+                            data-frozen="edge"
+                            style={{ left: 0 }}
+                            colSpan={offsets.length}
+                          >
+                            汇总
                           </td>
-                          <td {...pinnedCell(skuIndex)} className="p-1">
-                            <ProductLibraryLookup
-                              wideCommercial
-                              onSearchChange={(value) =>
-                                onBlankRowsDirtyChange?.(Boolean(value.trim()))
-                              }
-                              specificationMode={orderTemplate ? "none" : "all"}
-                              captureQuotePacking
-                              documentLanguage={documentLanguage}
-                              inputRef={(element) => {
-                                blankSkuRef.current = element;
-                              }}
-                              onSelected={(snapshot) =>
-                                void createDraft(snapshot, "name")
-                              }
-                              manualEntry={manualEntry}
-                              onManualEntryChange={setManualEntry}
-                              onPasteSkus={(skus) => void addPastedSkus(skus)}
-                              onManualSku={(sku, advance) =>
-                                void createDraft(
-                                  { sku },
-                                  advance ? "blank" : undefined,
-                                )
-                              }
-                            />
+                          <td colSpan={summaryLabelSpan - offsets.length} />
+                          {!orderTemplate && <td />}
+                          <td className="text-right">{totals.cartons}</td>
+                          {orderTemplate && <td />}
+                          <td className="text-right">{totals.quantity}</td>
+                          <td></td>
+                          <td className="text-right">
+                            {currency} {totals.subtotal.toFixed(2)}
                           </td>
-                          {columns.slice(skuIndex + 1).map(([header], i) => (
-                            <td
-                              key={header}
-                              {...pinnedCell(i + skuIndex + 1)}
-                            />
-                          ))}
+                          <td />
                         </tr>
-                      );
-                    }
-                    const { item } = row;
-                    const lineId = String(item.id);
-                    return (
-                      <CommercialLine
-                        key={item.id}
-                        item={item}
-                        index={row.itemIndex}
-                        visibleIndex={visibleIndex}
-                        layout={layout}
-                        currency={currency}
-                        documentLanguage={documentLanguage}
-                        editable={editable}
-                        quoteFxRate={quoteFxRate}
-                        websiteSourceQuote={websiteSourceQuote}
-                        duplicateRow={duplicateOf.get(lineId)}
-                        inSession={!!onItemsChange}
-                        save={save}
-                        remove={remove}
-                        copy={copy}
-                        advanceRow={advanceRow}
-                        isEntryKey={isEntryKey}
-                        setDrawer={setDrawer}
-                        rowNameRefs={rowNameRefs}
-                        rowSkuRefs={rowSkuRefs}
-                        quoteSpecificationDraft={
-                          quoteSpecificationDrafts[lineId]
-                        }
-                        setQuoteSpecificationDrafts={
-                          setQuoteSpecificationDrafts
-                        }
-                        quoteCbmDraft={quoteCbmDrafts[lineId]}
-                        setQuoteCbmDrafts={setQuoteCbmDrafts}
-                        quoteCnyDraft={quoteCnyDrafts[lineId]}
-                        setQuoteCnyDrafts={setQuoteCnyDrafts}
-                        quoteUsdDraft={quoteUsdDrafts[lineId]}
-                        setQuoteUsdDrafts={setQuoteUsdDrafts}
-                        commercialPriceDraft={commercialPriceDrafts[lineId]}
-                        setCommercialPriceDrafts={setCommercialPriceDrafts}
-                      />
-                    );
-                  })}
-                  {provided.placeholder}
-                </tbody>
-                {!compactQuote && (
-                  <tfoot>
-                    <tr className="border-t font-semibold">
-                      <td
-                        data-frozen="edge"
-                        style={{ left: 0 }}
-                        colSpan={offsets.length}
-                      >
-                        汇总
-                      </td>
-                      <td colSpan={summaryLabelSpan - offsets.length} />
-                      {!orderTemplate && <td />}
-                      <td className="text-right">{totals.cartons}</td>
-                      {orderTemplate && <td />}
-                      <td className="text-right">{totals.quantity}</td>
-                      <td></td>
-                      <td className="text-right">
-                        {currency} {totals.subtotal.toFixed(2)}
-                      </td>
-                      <td />
-                    </tr>
-                  </tfoot>
+                      </tfoot>
+                    )}
+                  </table>
                 )}
-              </table>
-            )}
-          </Droppable>
-        </DragDropContext>
-      </div>
-      {editable && (
-        <Button type="button" onClick={() => requestFocus("blank")}>
-          新增产品行
-        </Button>
-      )}
-      {editable && (
-        <p className="text-muted-foreground text-xs">
-          可以从 Excel 复制一列货号，粘贴到最后一行的货号框里，一次加多行。
-        </p>
+              </Droppable>
+            </DragDropContext>
+          </div>
+          {editable && (
+            <Button type="button" onClick={() => requestFocus("blank")}>
+              新增产品行
+            </Button>
+          )}
+          {editable && (
+            <p className="text-muted-foreground text-xs">
+              可以从 Excel 复制一列货号，粘贴到最后一行的货号框里，一次加多行。
+            </p>
+          )}
+        </>
       )}
       {failedBatch && editable && (
         <div
@@ -820,6 +983,7 @@ type InputRefs = React.RefObject<Record<string, HTMLInputElement | null>>;
 // Pass only this line's raw drafts. Stable event handlers read the latest
 // document for copy, delete, navigation and writes to other rows.
 const CommercialLine = memo(function CommercialLine({
+  phone,
   item,
   index,
   visibleIndex,
@@ -853,6 +1017,7 @@ const CommercialLine = memo(function CommercialLine({
   item: CommercialItem;
   index: number;
   visibleIndex: number;
+  phone: boolean;
   layout: ReturnType<typeof lineLayout>;
   currency: string;
   documentLanguage: DocumentLanguage;
@@ -1075,452 +1240,459 @@ const CommercialLine = memo(function CommercialLine({
       </div>
     </>
   );
+  const renderRow = (drag?: DraggableProvided) => (
+    <tr
+      className="group/line border-t"
+      ref={drag?.innerRef}
+      onKeyDown={(event) => {
+        const field = event.target;
+        if (
+          event.defaultPrevented ||
+          event.key !== "Enter" ||
+          !(field instanceof HTMLInputElement) ||
+          field.disabled ||
+          field.readOnly ||
+          !["text", "number", "search"].includes(field.type)
+        )
+          return;
+        if (!isEntryKey(event)) return;
+        event.preventDefault();
+        advanceRow(index);
+      }}
+      {...({
+        ...drag?.draggableProps,
+        style: drag?.draggableProps.style as CSSProperties,
+      } as HTMLAttributes<HTMLTableRowElement>)}
+    >
+      {separateHandle && (
+        <td {...pinnedCell(0)} className="p-2" {...drag?.dragHandleProps}>
+          ⠿
+        </td>
+      )}
+      <td
+        {...pinnedCell(skuIndex - 1)}
+        {...(!separateHandle ? drag?.dragHandleProps : {})}
+      >
+        {!separateHandle && <span>⠿ </span>}
+        {visibleIndex + 1}
+      </td>
+      <td {...pinnedCell(skuIndex)} className="p-1">
+        {editable ? (
+          <ProductLibraryLookup
+            wideCommercial={!phone}
+            sku={item.sku}
+            onAdvance={() => advanceRow(index)}
+            inputRef={(element) => {
+              rowSkuRefs.current[lineId] = element;
+            }}
+            specificationMode={orderTemplate ? "none" : "all"}
+            captureQuotePacking
+            documentLanguage={documentLanguage}
+            onSelected={(snapshot) => {
+              void save(item, { ...snapshot });
+              setTimeout(
+                () => rowNameRefs.current[String(item.id)]?.focus(),
+                0,
+              );
+            }}
+            onManualSku={(sku) =>
+              void save(item, clearProductIdentityForManualSku(item, sku))
+            }
+          />
+        ) : (
+          <span>{item.sku}</span>
+        )}
+        {duplicateRow !== undefined && (
+          <p role="note" className="text-xs text-amber-700">
+            与第 {duplicateRow} 行货号相同
+          </p>
+        )}
+        {stacked && nameField}
+      </td>
+      {showCustomerCode && orderTemplate && customerCodeCell}
+      {!stacked && <td {...pinnedCell(offsets.length - 1)}>{nameField}</td>}
+      <td>
+        <ProductSnapshotImage sku={item.sku} imageUrl={product.image_url} />
+      </td>
+      {orderTemplate && (
+        <td>
+          <textarea
+            aria-label="描述与规格"
+            placeholder={
+              Array.isArray(product.translation_pending) &&
+              product.translation_pending.includes("specification")
+                ? "待翻译：请补齐所选语言规格"
+                : undefined
+            }
+            className="min-h-8 w-full resize-y rounded border p-1"
+            value={String(product.specification ?? "")}
+            disabled={!editable}
+            onChange={(event) =>
+              inSession &&
+              void save(item, {
+                product_snapshot: {
+                  ...product,
+                  specification: event.target.value,
+                },
+              })
+            }
+            onBlur={(event) =>
+              !inSession &&
+              void save(item, {
+                product_snapshot: {
+                  ...product,
+                  specification: event.target.value,
+                },
+              })
+            }
+          />
+        </td>
+      )}
+      {showCustomerCode && !orderTemplate && !compactQuote && customerCodeCell}
+      {!orderTemplate && (
+        <td>
+          <textarea
+            aria-label="描述与规格"
+            placeholder={
+              Array.isArray(product.translation_pending) &&
+              product.translation_pending.includes("specification")
+                ? "待翻译：请补齐所选语言规格"
+                : undefined
+            }
+            className="min-h-8 w-full resize-y rounded border p-1"
+            value={
+              compactQuote
+                ? (quoteSpecificationDraft ??
+                  normalizeSpecificationDisplay(product.specification))
+                : String(product.specification ?? "")
+            }
+            disabled={!editable}
+            onChange={(event) => {
+              if (compactQuote)
+                setQuoteSpecificationDrafts((drafts) => ({
+                  ...drafts,
+                  [lineId]: event.target.value,
+                }));
+              if (inSession)
+                void save(item, {
+                  product_snapshot: {
+                    ...product,
+                    specification: event.target.value,
+                  },
+                });
+            }}
+            onBlur={(event) => {
+              if (compactQuote)
+                setQuoteSpecificationDrafts((drafts) => {
+                  const next = { ...drafts };
+                  delete next[lineId];
+                  return next;
+                });
+              if (!inSession)
+                void save(item, {
+                  product_snapshot: {
+                    ...product,
+                    specification: event.target.value,
+                  },
+                });
+            }}
+          />
+        </td>
+      )}
+      {orderTemplate && (
+        <td>
+          <input
+            className="w-full rounded border p-1"
+            type="number"
+            inputMode={phone ? "decimal" : undefined}
+            aria-label={phone ? "箱数" : undefined}
+            value={String(packing.cartons ?? "")}
+            disabled={!editable}
+            onChange={(event) =>
+              inSession && void updatePacking("cartons", event.target.value)
+            }
+            onBlur={(event) =>
+              !inSession && void updatePacking("cartons", event.target.value)
+            }
+          />
+        </td>
+      )}
+      <td>
+        <input
+          aria-label={phone ? "每箱数量" : compactQuote ? "Qty/Ctn" : undefined}
+          className="w-full rounded border p-1"
+          type="number"
+          inputMode={phone ? "decimal" : undefined}
+          min="0"
+          step="any"
+          value={String(packing.qty_per_carton ?? "")}
+          disabled={!editable}
+          onChange={(event) => {
+            if (inSession)
+              void updatePacking("qty_per_carton", event.target.value);
+          }}
+          onBlur={(event) => {
+            if (!inSession)
+              void updatePacking("qty_per_carton", event.target.value);
+          }}
+        />
+      </td>
+      {!compactQuote && !orderTemplate && (
+        <td>
+          <input
+            className="w-full rounded border p-1"
+            type="number"
+            inputMode={phone ? "decimal" : undefined}
+            aria-label={phone ? "箱数" : undefined}
+            value={String(packing.cartons ?? "")}
+            disabled={!editable}
+            onChange={(event) => {
+              if (inSession) void updatePacking("cartons", event.target.value);
+            }}
+            onBlur={(event) => {
+              if (!inSession) void updatePacking("cartons", event.target.value);
+            }}
+          />
+        </td>
+      )}
+      {!compactQuote && (
+        <td>
+          <input
+            className="w-full rounded border p-1"
+            type="number"
+            inputMode={phone ? "decimal" : undefined}
+            aria-label={phone ? "总数量" : undefined}
+            value={String(item.quantity)}
+            disabled={!editable}
+            onChange={(event) => {
+              if (inSession)
+                void save(item, {
+                  quantity: Number(event.target.value),
+                  packing_snapshot: {
+                    ...packing,
+                    quantity_manual: true,
+                  },
+                });
+            }}
+            onBlur={(event) => {
+              if (!inSession)
+                void save(item, {
+                  quantity: Number(event.target.value),
+                  packing_snapshot: {
+                    ...packing,
+                    quantity_manual: true,
+                  },
+                });
+            }}
+          />
+        </td>
+      )}
+      {quoteFxActive ? (
+        <>
+          <td>
+            <input
+              aria-label="人民币单价"
+              className="w-full rounded border p-1"
+              type="number"
+              min="0"
+              step="0.0001"
+              inputMode="decimal"
+              value={
+                quoteCnyDraft ?? formatQuotePrice(item.source_cny_unit_price)
+              }
+              disabled={!editable}
+              onChange={(event) => {
+                const raw = event.target.value;
+                setQuoteCnyDrafts((drafts) => ({
+                  ...drafts,
+                  [lineId]: raw,
+                }));
+                try {
+                  parseQuoteSourceCnyUnitPrice(raw);
+                  void updateQuoteCnyPrice(raw);
+                } catch {
+                  // Preserve a valid partial decimal draft.
+                }
+              }}
+              onBlur={() => void commitQuoteCnyPrice()}
+              onKeyDown={(event) => {
+                if (event.key !== "Enter" || !isEntryKey(event)) return;
+                event.preventDefault();
+                advanceRow(index);
+              }}
+            />
+          </td>
+          <td>
+            <input
+              aria-label="单价(USD)"
+              className="w-full rounded border p-1"
+              readOnly
+              value={savedQuotePriceText(item)}
+            />
+          </td>
+        </>
+      ) : (
+        <td>
+          <input
+            aria-label="单价"
+            className="w-full rounded border p-1"
+            type="number"
+            min={compactQuote ? "0" : undefined}
+            step={compactQuote ? "0.0001" : "0.01"}
+            inputMode={phone || compactQuote ? "decimal" : undefined}
+            value={
+              compactQuote
+                ? (quoteUsdDraft ?? savedQuotePriceText(item))
+                : (commercialPriceDraft ?? savedPriceText(item))
+            }
+            disabled={!editable}
+            onChange={(event) => {
+              if (compactQuote) {
+                const raw = event.target.value;
+                setQuoteUsdDrafts((drafts) => ({
+                  ...drafts,
+                  [lineId]: raw,
+                }));
+                try {
+                  parseQuoteUsdUnitPrice(raw);
+                  void updateQuoteUsdPrice(raw);
+                } catch {
+                  // Preserve a valid partial decimal draft.
+                }
+              } else {
+                const raw = event.target.value;
+                setCommercialPriceDrafts((drafts) => ({
+                  ...drafts,
+                  [lineId]: raw,
+                }));
+                if (inSession) {
+                  try {
+                    void save(item, {
+                      unit_price: raw === "" ? 0 : parseQuoteUsdUnitPrice(raw),
+                      unit_price_entered: raw !== "",
+                    });
+                  } catch {
+                    // Preserve an incomplete decimal draft until blur.
+                  }
+                }
+              }
+            }}
+            onBlur={(event) => {
+              if (compactQuote) void commitQuoteUsdPrice();
+              else if (!inSession) {
+                const raw = event.target.value;
+                try {
+                  void save(item, {
+                    unit_price: raw === "" ? 0 : parseQuoteUsdUnitPrice(raw),
+                    unit_price_entered: raw !== "",
+                  });
+                } catch {
+                  setCommercialPriceDrafts((drafts) => ({
+                    ...drafts,
+                    [lineId]: savedPriceText(item),
+                  }));
+                }
+              }
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") {
+                if (!isEntryKey(event)) return;
+                event.preventDefault();
+                advanceRow(index);
+              } else if (event.key === "Tab" && !event.shiftKey) {
+                event.preventDefault();
+                advanceRow(index);
+              }
+            }}
+          />
+        </td>
+      )}
+      {compactQuote && (
+        <td>
+          <input
+            aria-label="CBM"
+            className="w-full rounded border p-1"
+            type="number"
+            min="0"
+            step="0.001"
+            inputMode="decimal"
+            value={quoteCbmDraft ?? formatQuoteCbm(packing)}
+            disabled={!editable}
+            onChange={(event) => {
+              const raw = event.target.value;
+              setQuoteCbmDrafts((drafts) => ({
+                ...drafts,
+                [lineId]: raw,
+              }));
+              const parsed = parseQuoteCbm(raw);
+              if (inSession && parsed !== undefined)
+                void updatePacking("carton_cbm", parsed);
+            }}
+            onBlur={() => void commitQuoteCbm()}
+            onKeyDown={(event) => {
+              if (event.key !== "Enter" || !isEntryKey(event)) return;
+              event.preventDefault();
+              advanceRow(index);
+            }}
+          />
+        </td>
+      )}
+      {!compactQuote && (
+        <td className="text-right">
+          {currency} {lineAmount(item.quantity, item.unit_price).toFixed(2)}
+        </td>
+      )}
+      {!compactQuote && (
+        <td>
+          {editable && (
+            <details className="relative">
+              <summary aria-label="行操作" className="cursor-pointer">
+                ⋯
+              </summary>
+              <div className="absolute right-0 z-10 w-max space-y-1 rounded border bg-background p-2">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => void copy(item)}
+                >
+                  复制行
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setDrawer(item)}
+                >
+                  更多详情
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => remove(item)}
+                >
+                  删除行
+                </Button>
+              </div>
+            </details>
+          )}
+        </td>
+      )}
+    </tr>
+  );
+  if (phone)
+    return (
+      <PhoneFields
+        row={renderRow()}
+        labels={layout.columns.map(([label]) => label)}
+        skip={["序号", "No.", "图片"]}
+      />
+    );
   return (
     <Draggable
       draggableId={String(item.id)}
       index={index}
       isDragDisabled={!editable}
     >
-      {(drag) => (
-        <tr
-          className="group/line border-t"
-          ref={drag.innerRef}
-          onKeyDown={(event) => {
-            const field = event.target;
-            if (
-              event.defaultPrevented ||
-              event.key !== "Enter" ||
-              !(field instanceof HTMLInputElement) ||
-              field.disabled ||
-              field.readOnly ||
-              !["text", "number", "search"].includes(field.type)
-            )
-              return;
-            if (!isEntryKey(event)) return;
-            event.preventDefault();
-            advanceRow(index);
-          }}
-          {...({
-            ...drag.draggableProps,
-            style: drag.draggableProps.style as CSSProperties,
-          } as HTMLAttributes<HTMLTableRowElement>)}
-        >
-          {separateHandle && (
-            <td {...pinnedCell(0)} className="p-2" {...drag.dragHandleProps}>
-              ⠿
-            </td>
-          )}
-          <td
-            {...pinnedCell(skuIndex - 1)}
-            {...(!separateHandle ? drag.dragHandleProps : {})}
-          >
-            {!separateHandle && <span>⠿ </span>}
-            {visibleIndex + 1}
-          </td>
-          <td {...pinnedCell(skuIndex)} className="p-1">
-            {editable ? (
-              <ProductLibraryLookup
-                wideCommercial
-                sku={item.sku}
-                onAdvance={() => advanceRow(index)}
-                inputRef={(element) => {
-                  rowSkuRefs.current[lineId] = element;
-                }}
-                specificationMode={orderTemplate ? "none" : "all"}
-                captureQuotePacking
-                documentLanguage={documentLanguage}
-                onSelected={(snapshot) => {
-                  void save(item, { ...snapshot });
-                  setTimeout(
-                    () => rowNameRefs.current[String(item.id)]?.focus(),
-                    0,
-                  );
-                }}
-                onManualSku={(sku) =>
-                  void save(item, clearProductIdentityForManualSku(item, sku))
-                }
-              />
-            ) : (
-              <span>{item.sku}</span>
-            )}
-            {duplicateRow !== undefined && (
-              <p role="note" className="text-xs text-amber-700">
-                与第 {duplicateRow} 行货号相同
-              </p>
-            )}
-            {stacked && nameField}
-          </td>
-          {showCustomerCode && orderTemplate && customerCodeCell}
-          {!stacked && <td {...pinnedCell(offsets.length - 1)}>{nameField}</td>}
-          <td>
-            <ProductSnapshotImage sku={item.sku} imageUrl={product.image_url} />
-          </td>
-          {orderTemplate && (
-            <td>
-              <textarea
-                aria-label="描述与规格"
-                placeholder={
-                  Array.isArray(product.translation_pending) &&
-                  product.translation_pending.includes("specification")
-                    ? "待翻译：请补齐所选语言规格"
-                    : undefined
-                }
-                className="min-h-8 w-full resize-y rounded border p-1"
-                value={String(product.specification ?? "")}
-                disabled={!editable}
-                onChange={(event) =>
-                  inSession &&
-                  void save(item, {
-                    product_snapshot: {
-                      ...product,
-                      specification: event.target.value,
-                    },
-                  })
-                }
-                onBlur={(event) =>
-                  !inSession &&
-                  void save(item, {
-                    product_snapshot: {
-                      ...product,
-                      specification: event.target.value,
-                    },
-                  })
-                }
-              />
-            </td>
-          )}
-          {showCustomerCode &&
-            !orderTemplate &&
-            !compactQuote &&
-            customerCodeCell}
-          {!orderTemplate && (
-            <td>
-              <textarea
-                aria-label="描述与规格"
-                placeholder={
-                  Array.isArray(product.translation_pending) &&
-                  product.translation_pending.includes("specification")
-                    ? "待翻译：请补齐所选语言规格"
-                    : undefined
-                }
-                className="min-h-8 w-full resize-y rounded border p-1"
-                value={
-                  compactQuote
-                    ? (quoteSpecificationDraft ??
-                      normalizeSpecificationDisplay(product.specification))
-                    : String(product.specification ?? "")
-                }
-                disabled={!editable}
-                onChange={(event) => {
-                  if (compactQuote)
-                    setQuoteSpecificationDrafts((drafts) => ({
-                      ...drafts,
-                      [lineId]: event.target.value,
-                    }));
-                  if (inSession)
-                    void save(item, {
-                      product_snapshot: {
-                        ...product,
-                        specification: event.target.value,
-                      },
-                    });
-                }}
-                onBlur={(event) => {
-                  if (compactQuote)
-                    setQuoteSpecificationDrafts((drafts) => {
-                      const next = { ...drafts };
-                      delete next[lineId];
-                      return next;
-                    });
-                  if (!inSession)
-                    void save(item, {
-                      product_snapshot: {
-                        ...product,
-                        specification: event.target.value,
-                      },
-                    });
-                }}
-              />
-            </td>
-          )}
-          {orderTemplate && (
-            <td>
-              <input
-                className="w-full rounded border p-1"
-                type="number"
-                value={String(packing.cartons ?? "")}
-                disabled={!editable}
-                onChange={(event) =>
-                  inSession && void updatePacking("cartons", event.target.value)
-                }
-                onBlur={(event) =>
-                  !inSession &&
-                  void updatePacking("cartons", event.target.value)
-                }
-              />
-            </td>
-          )}
-          <td>
-            <input
-              aria-label={compactQuote ? "Qty/Ctn" : undefined}
-              className="w-full rounded border p-1"
-              type="number"
-              min="0"
-              step="any"
-              value={String(packing.qty_per_carton ?? "")}
-              disabled={!editable}
-              onChange={(event) => {
-                if (inSession)
-                  void updatePacking("qty_per_carton", event.target.value);
-              }}
-              onBlur={(event) => {
-                if (!inSession)
-                  void updatePacking("qty_per_carton", event.target.value);
-              }}
-            />
-          </td>
-          {!compactQuote && !orderTemplate && (
-            <td>
-              <input
-                className="w-full rounded border p-1"
-                type="number"
-                value={String(packing.cartons ?? "")}
-                disabled={!editable}
-                onChange={(event) => {
-                  if (inSession)
-                    void updatePacking("cartons", event.target.value);
-                }}
-                onBlur={(event) => {
-                  if (!inSession)
-                    void updatePacking("cartons", event.target.value);
-                }}
-              />
-            </td>
-          )}
-          {!compactQuote && (
-            <td>
-              <input
-                className="w-full rounded border p-1"
-                type="number"
-                value={String(item.quantity)}
-                disabled={!editable}
-                onChange={(event) => {
-                  if (inSession)
-                    void save(item, {
-                      quantity: Number(event.target.value),
-                      packing_snapshot: {
-                        ...packing,
-                        quantity_manual: true,
-                      },
-                    });
-                }}
-                onBlur={(event) => {
-                  if (!inSession)
-                    void save(item, {
-                      quantity: Number(event.target.value),
-                      packing_snapshot: {
-                        ...packing,
-                        quantity_manual: true,
-                      },
-                    });
-                }}
-              />
-            </td>
-          )}
-          {quoteFxActive ? (
-            <>
-              <td>
-                <input
-                  aria-label="人民币单价"
-                  className="w-full rounded border p-1"
-                  type="number"
-                  min="0"
-                  step="0.0001"
-                  inputMode="decimal"
-                  value={
-                    quoteCnyDraft ??
-                    formatQuotePrice(item.source_cny_unit_price)
-                  }
-                  disabled={!editable}
-                  onChange={(event) => {
-                    const raw = event.target.value;
-                    setQuoteCnyDrafts((drafts) => ({
-                      ...drafts,
-                      [lineId]: raw,
-                    }));
-                    try {
-                      parseQuoteSourceCnyUnitPrice(raw);
-                      void updateQuoteCnyPrice(raw);
-                    } catch {
-                      // Preserve a valid partial decimal draft.
-                    }
-                  }}
-                  onBlur={() => void commitQuoteCnyPrice()}
-                  onKeyDown={(event) => {
-                    if (event.key !== "Enter" || !isEntryKey(event)) return;
-                    event.preventDefault();
-                    advanceRow(index);
-                  }}
-                />
-              </td>
-              <td>
-                <input
-                  aria-label="单价(USD)"
-                  className="w-full rounded border p-1"
-                  readOnly
-                  value={savedQuotePriceText(item)}
-                />
-              </td>
-            </>
-          ) : (
-            <td>
-              <input
-                aria-label="单价"
-                className="w-full rounded border p-1"
-                type="number"
-                min={compactQuote ? "0" : undefined}
-                step={compactQuote ? "0.0001" : "0.01"}
-                inputMode={compactQuote ? "decimal" : undefined}
-                value={
-                  compactQuote
-                    ? (quoteUsdDraft ?? savedQuotePriceText(item))
-                    : (commercialPriceDraft ?? savedPriceText(item))
-                }
-                disabled={!editable}
-                onChange={(event) => {
-                  if (compactQuote) {
-                    const raw = event.target.value;
-                    setQuoteUsdDrafts((drafts) => ({
-                      ...drafts,
-                      [lineId]: raw,
-                    }));
-                    try {
-                      parseQuoteUsdUnitPrice(raw);
-                      void updateQuoteUsdPrice(raw);
-                    } catch {
-                      // Preserve a valid partial decimal draft.
-                    }
-                  } else {
-                    const raw = event.target.value;
-                    setCommercialPriceDrafts((drafts) => ({
-                      ...drafts,
-                      [lineId]: raw,
-                    }));
-                    if (inSession) {
-                      try {
-                        void save(item, {
-                          unit_price:
-                            raw === "" ? 0 : parseQuoteUsdUnitPrice(raw),
-                          unit_price_entered: raw !== "",
-                        });
-                      } catch {
-                        // Preserve an incomplete decimal draft until blur.
-                      }
-                    }
-                  }
-                }}
-                onBlur={(event) => {
-                  if (compactQuote) void commitQuoteUsdPrice();
-                  else if (!inSession) {
-                    const raw = event.target.value;
-                    try {
-                      void save(item, {
-                        unit_price:
-                          raw === "" ? 0 : parseQuoteUsdUnitPrice(raw),
-                        unit_price_entered: raw !== "",
-                      });
-                    } catch {
-                      setCommercialPriceDrafts((drafts) => ({
-                        ...drafts,
-                        [lineId]: savedPriceText(item),
-                      }));
-                    }
-                  }
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    if (!isEntryKey(event)) return;
-                    event.preventDefault();
-                    advanceRow(index);
-                  } else if (event.key === "Tab" && !event.shiftKey) {
-                    event.preventDefault();
-                    advanceRow(index);
-                  }
-                }}
-              />
-            </td>
-          )}
-          {compactQuote && (
-            <td>
-              <input
-                aria-label="CBM"
-                className="w-full rounded border p-1"
-                type="number"
-                min="0"
-                step="0.001"
-                inputMode="decimal"
-                value={quoteCbmDraft ?? formatQuoteCbm(packing)}
-                disabled={!editable}
-                onChange={(event) => {
-                  const raw = event.target.value;
-                  setQuoteCbmDrafts((drafts) => ({
-                    ...drafts,
-                    [lineId]: raw,
-                  }));
-                  const parsed = parseQuoteCbm(raw);
-                  if (inSession && parsed !== undefined)
-                    void updatePacking("carton_cbm", parsed);
-                }}
-                onBlur={() => void commitQuoteCbm()}
-                onKeyDown={(event) => {
-                  if (event.key !== "Enter" || !isEntryKey(event)) return;
-                  event.preventDefault();
-                  advanceRow(index);
-                }}
-              />
-            </td>
-          )}
-          {!compactQuote && (
-            <td className="text-right">
-              {currency} {lineAmount(item.quantity, item.unit_price).toFixed(2)}
-            </td>
-          )}
-          {!compactQuote && (
-            <td>
-              {editable && (
-                <details className="relative">
-                  <summary aria-label="行操作" className="cursor-pointer">
-                    ⋯
-                  </summary>
-                  <div className="absolute right-0 z-10 w-max space-y-1 rounded border bg-background p-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => void copy(item)}
-                    >
-                      复制行
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => setDrawer(item)}
-                    >
-                      更多详情
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      onClick={() => remove(item)}
-                    >
-                      删除行
-                    </Button>
-                  </div>
-                </details>
-              )}
-            </td>
-          )}
-        </tr>
-      )}
+      {renderRow}
     </Draggable>
   );
 });

@@ -1,0 +1,600 @@
+@media (max-width: 767px) {
+  .dp-list,
+  .dp-sheet,
+  .dp-light,
+  .dp-add,
+  .dp-tabs {
+    --ink: #201e3b;
+    --grape: #5944ce;
+    --soft: #f5f4fb;
+    --rule: #e8e7f2;
+    color: var(--ink);
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    font-variant-numeric: tabular-nums;
+  }
+  .dp-list {
+    scroll-margin-top: 86px;
+    padding-bottom: 6px;
+  }
+  .dp-list button,
+  .dp-sheet footer button,
+  .dp-move button {
+    border: none;
+    background: none;
+    box-shadow: none;
+    padding: 0;
+    cursor: pointer;
+  }
+  .dp-list .dp-summary {
+    display: grid;
+    gap: 3px;
+    background: linear-gradient(112deg, #262545, #5841b4);
+    border-radius: 16px;
+    color: white;
+    padding: 16px 18px;
+    margin: 0 0 12px;
+    box-shadow: 0 6px 14px #48318f14;
+  }
+  .dp-summary b {
+    font-size: 22px;
+    letter-spacing: -0.6px;
+  }
+  .dp-summary span {
+    color: #e9e6ff;
+    font-size: 13px;
+  }
+  .dp-settings {
+    font-size: 13px;
+    border-bottom: 1px solid var(--rule);
+    margin: 0 0 6px;
+  }
+  .dp-settings > summary,
+  .dp-tabs > summary {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--grape);
+    min-height: 38px;
+    cursor: pointer;
+    font-weight: 600;
+    list-style: none;
+  }
+  .dp-settings > summary::-webkit-details-marker,
+  .dp-tabs > summary::-webkit-details-marker {
+    display: none;
+  }
+  .dp-settings > label {
+    margin: 10px 0;
+  }
+  .dp-settings[open] > summary svg,
+  .dp-flip {
+    transform: rotate(180deg);
+  }
+  .dp-toolbar,
+  .dp-identity,
+  .dp-figures,
+  .dp-search,
+  .dp-row,
+  .dp-expand,
+  .dp-move,
+  .dp-sheet footer,
+  .dp-top {
+    display: flex;
+    align-items: center;
+  }
+  .dp-list .dp-toolbar {
+    justify-content: space-between;
+    gap: 8px;
+    margin: 12px 0;
+  }
+  .dp-toolbar strong {
+    white-space: nowrap;
+    font-size: 15px;
+  }
+  .dp-toolbar em {
+    background: #eeebff;
+    color: #5441c4;
+    border-radius: 10px;
+    font-size: 12px;
+    font-style: normal;
+    padding: 2px 6px;
+  }
+  .dp-search {
+    max-width: 56%;
+    background: var(--soft);
+    gap: 6px;
+    border: 1px solid var(--rule);
+    border-radius: 12px;
+    padding: 0 9px;
+    color: #77768e;
+    min-width: 0;
+  }
+  .dp-search svg,
+  .dp-identity svg {
+    flex-shrink: 0;
+  }
+  .dp-list .dp-search input {
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    font-size: 16px;
+    min-height: 38px;
+    min-width: 0;
+    width: 100%;
+    outline: none;
+    color: var(--ink);
+  }
+  .dp-search:focus-within {
+    border-color: #7766d0;
+  }
+  .dp-search input::placeholder {
+    font-size: 13px;
+  }
+  .dp-list .dp-card {
+    background: white;
+    border: 1px solid var(--rule);
+    border-radius: 16px;
+    margin: 0 0 10px;
+    box-shadow: 0 3px 10px #30235d06;
+    overflow: hidden;
+  }
+  .dp-card:focus-within {
+    border-color: #afa2f5;
+  }
+  .dp-row {
+    gap: 12px;
+    padding: 13px 12px;
+  }
+  .dp-list .dp-photo {
+    width: 62px;
+    aspect-ratio: 1;
+    display: grid;
+    place-items: center;
+    background: white;
+    border-radius: 13px;
+    border: 1px solid #f0eff6;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .dp-photo .dp-picture,
+  .dp-light .dp-picture {
+    width: 100%;
+    height: 100%;
+    object-fit: contain !important;
+    max-height: 60px;
+  }
+  .dp-light .dp-picture {
+    max-height: 60dvh;
+  }
+  .dp-light h2 {
+    padding-right: 26px;
+  }
+  .dp-list .dp-info {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+    white-space: normal;
+    display: block;
+    line-height: 1.45;
+  }
+  .dp-identity {
+    gap: 7px;
+  }
+  .dp-identity strong {
+    font-size: 16px;
+    letter-spacing: -0.2px;
+    color: var(--ink);
+    line-height: 1.3;
+  }
+  .dp-identity small {
+    color: #746e91;
+    font-size: 11px;
+    background: var(--soft);
+    padding: 2px 5px;
+    border-radius: 6px;
+  }
+  .dp-identity svg {
+    margin-left: auto;
+    color: #837ea0;
+  }
+  .dp-name {
+    display: block;
+    color: #555570;
+    font-size: 13px;
+    margin: 3px 0 7px;
+  }
+  .dp-figures {
+    justify-content: space-between;
+    gap: 2px 5px;
+    flex-wrap: wrap;
+    font-size: 12px;
+    color: #666582;
+  }
+  .dp-figures b {
+    color: var(--grape);
+    font-size: 15px;
+    letter-spacing: -0.35px;
+  }
+  .dp-list .dp-expand,
+  .dp-list .dp-top {
+    width: 100%;
+    justify-content: center;
+    gap: 5px;
+    color: var(--grape);
+    font-size: 13px;
+    min-height: 38px;
+    border-top: 1px solid var(--rule);
+  }
+  .dp-details,
+  .dp-empty {
+    background: #faf9ff;
+    padding: 10px 14px;
+    font-size: 13px;
+  }
+  .dp-details dl > div {
+    display: flex;
+    gap: 10px;
+    justify-content: space-between;
+    padding: 4px 0;
+  }
+  .dp-details dt {
+    color: #6c6988;
+    flex-shrink: 0;
+  }
+  .dp-details dd {
+    text-align: right;
+    white-space: pre-wrap;
+  }
+  .dp-warning {
+    color: #ad5409;
+    padding: 0 14px 8px;
+    font-size: 12px;
+  }
+  .dp-add {
+    padding: 14px;
+    border-radius: 14px;
+    background: var(--soft);
+    display: grid;
+    gap: 9px;
+    font-size: 14px;
+  }
+  .dp-add small {
+    color: #706e86;
+  }
+  .dp-sheet[data-slot="dialog-content"] {
+    position: fixed;
+    top: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    translate: none;
+    animation: none;
+    width: 100%;
+    max-width: none;
+    max-height: 94dvh;
+    border-radius: 22px 22px 0 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+    overflow: hidden;
+    background: white;
+  }
+  .dp-sheet header {
+    padding: 16px 46px 12px 18px;
+    border-bottom: 1px solid var(--rule);
+    background: linear-gradient(115deg, #f2f0ff, #fff);
+    text-align: left;
+    overflow: auto;
+    max-height: 26vh;
+    flex-shrink: 0;
+  }
+  .dp-sheet header small {
+    font-size: 12px;
+    color: #706e86;
+    margin-left: 8px;
+  }
+  .dp-sheet header p {
+    font-size: 13px;
+    margin-top: 4px;
+    color: #555570;
+  }
+  .dp-sheet header strong {
+    color: var(--grape);
+  }
+  .dp-sheet [data-slot="dialog-close"] {
+    min-width: 32px;
+    min-height: 32px;
+    display: grid;
+    place-items: center;
+    background: #eeebff;
+  }
+  .dp-body {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 16px 18px;
+    scroll-padding-block: 16px;
+  }
+  .dp-fields {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 13px 12px;
+    font-size: 15px;
+  }
+  .dp-fields > div {
+    grid-column: 1/-1;
+    min-width: 0;
+  }
+  .dp-fields > .dp-half {
+    grid-column: span 1;
+  }
+  .dp-fields > div > span:first-child {
+    display: block;
+    color: #666482;
+    font-size: 13px;
+    font-weight: 600;
+    margin-bottom: 5px;
+  }
+  .dp-fields :is(input:not([type="checkbox"]), textarea, select) {
+    width: 100%;
+    min-width: 0;
+    min-height: 43px;
+    font-size: 16px;
+    border-radius: 11px;
+    border: 1px solid #dbdaeb;
+    background: #fcfcff;
+    padding: 9px 11px;
+  }
+  .dp-fields textarea {
+    min-height: 76px;
+  }
+  .dp-fields input:read-only {
+    background: var(--soft);
+    color: #656382;
+  }
+  .dp-fields :is(input, textarea, select):focus {
+    outline: 2px solid #d6cfff;
+    border-color: var(--grape);
+  }
+  .dp-fields details > summary,
+  .dp-fields button {
+    min-height: 36px;
+    color: var(--grape);
+  }
+  .dp-fields [aria-label="操作栏"] .absolute,
+  .dp-fields details[open] > .absolute {
+    position: static;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-width: 100%;
+  }
+  .dp-move,
+  .dp-sheet footer {
+    gap: 8px;
+    justify-content: space-between;
+  }
+  .dp-move {
+    margin-top: 12px;
+  }
+  .dp-sheet footer {
+    flex-shrink: 0;
+    border-top: 1px solid var(--rule);
+    padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+    background: white;
+  }
+  .dp-sheet footer button,
+  .dp-move button {
+    display: grid;
+    place-items: center;
+    flex: 1;
+    min-height: 44px;
+    border-radius: 12px;
+    background: var(--soft);
+    color: var(--grape);
+    font-size: 14px;
+    font-weight: 600;
+  }
+  .dp-sheet footer button:has(svg) {
+    flex: 0 0 42px;
+  }
+  .dp-sheet footer button:last-child {
+    background: var(--grape);
+    color: white;
+    flex: 1.35;
+  }
+  .dp-sheet button:disabled {
+    opacity: 0.42;
+  }
+  .dp-tabs {
+    position: relative;
+    margin-left: auto;
+  }
+  .dp-tabs summary {
+    padding: 0 8px;
+    font-size: 13px;
+  }
+  .dp-tabs:has([data-state="active"]) summary {
+    background: #282445;
+    color: white;
+    border-radius: 10px;
+  }
+  .dp-tabs > div {
+    display: grid;
+    position: absolute;
+    right: 0;
+    top: 100%;
+    min-width: 144px;
+    padding: 6px;
+    border: 1px solid var(--rule);
+    border-radius: 14px;
+    box-shadow: 0 10px 30px #24184921;
+    background: white;
+    z-index: 15;
+  }
+  .romiku-ds .ds-order-editor [role="tablist"]:has(.dp-tabs) {
+    display: flex;
+    width: 100%;
+    gap: 2px;
+    flex-wrap: nowrap;
+    overflow: visible;
+  }
+  .romiku-ds .ds-order-editor [role="tablist"]:has(.dp-tabs) [role="tab"] {
+    font-size: 13px;
+    min-height: 38px;
+    padding: 0 6px;
+  }
+  .romiku-ds .ds-order-editor [aria-label="金额摘要"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    font-size: 13px;
+    gap: 10px;
+    padding: 14px;
+    border-radius: 15px;
+    background: #f4f2ff;
+    color: #2e2857;
+  }
+  .romiku-ds .ds-order-editor [aria-label="金额摘要"] strong {
+    grid-column: 1/-1;
+    color: #5541bf;
+    font-size: 18px;
+  }
+  .romiku-ds .ds-order-editor [aria-label="金额摘要"] :is(input, select) {
+    width: 100%;
+    min-width: 0;
+  }
+  .romiku-ds table.dp-allocate {
+    display: block;
+    width: 100% !important;
+    min-width: 0 !important;
+  }
+  .dp-allocate :is(colgroup, thead) {
+    display: none;
+  }
+  .dp-allocate tbody {
+    display: block;
+  }
+  .dp-allocate tbody tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 6px;
+    align-items: center;
+    padding: 12px 6px;
+  }
+  .romiku-ds .dp-allocate tbody td {
+    display: block;
+    padding: 4px !important;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: left;
+  }
+  .dp-allocate td:nth-child(3) {
+    grid-column: span 2;
+  }
+  .dp-allocate td:last-child {
+    grid-column: 1/-1;
+  }
+  .dp-allocate td:nth-child(n + 4)::before {
+    display: block;
+    font-size: 12px;
+    color: #6c6988;
+  }
+  .dp-allocate td:nth-child(4)::before {
+    content: "箱数";
+  }
+  .dp-allocate td:nth-child(5)::before {
+    content: "订单数";
+  }
+  .dp-allocate td:nth-child(6)::before {
+    content: "已安排";
+  }
+  .dp-allocate td:nth-child(7)::before {
+    content: "剩余";
+  }
+  .dp-allocate td:nth-child(8)::before {
+    content: "本次生产数量";
+  }
+}
+@media (max-width: 767px) {
+  .dp-picture img {
+    object-fit: contain !important;
+  }
+  .dp-sheet [data-sku-actions] {
+    opacity: 1 !important;
+    gap: 12px;
+    color: #5944ce;
+  }
+  .dp-list .dp-settings > summary::before,
+  .romiku-ds .dp-tabs > summary::before {
+    display: none !important;
+  }
+  .dp-list .dp-settings > summary,
+  .romiku-ds .dp-tabs > summary {
+    text-decoration: none;
+  }
+  .romiku-ds .ds-order-editor .ds-item-dialog {
+    z-index: 55;
+    padding-bottom: calc(28px + env(safe-area-inset-bottom));
+  }
+  .dp-sheet .dp-fields [aria-label="操作栏"] button {
+    width: auto;
+    min-width: 44px;
+  }
+}
+
+@media (max-width: 767px) {
+  .dp-note {
+    color: #716d8c;
+    font-size: 12px;
+    display: block;
+    margin: -3px 0 6px;
+  }
+  .dp-list .dp-info {
+    scroll-margin: 86px 0 128px;
+  }
+  .dp-sheet .dp-fields summary[aria-label="行操作"] {
+    background: var(--soft);
+    border-radius: 10px;
+    padding: 8px 12px;
+    min-width: 44px;
+    text-align: center;
+    list-style: none;
+  }
+  .dp-fields summary[aria-label="行操作"]::-webkit-details-marker {
+    display: none;
+  }
+  .dp-fields .ds-product-options {
+    max-height: min(280px, 32dvh);
+  }
+  .dp-fields [data-sku-actions] button {
+    min-height: 30px;
+    font-size: 13px;
+  }
+  .dp-light .dp-picture {
+    height: min(72vw, 56vh);
+  }
+  .romiku-ds
+    .ds-order-editor
+    > [data-slot="tabs"]
+    > [role="tablist"]:not(:has(.dp-tabs)) {
+    flex-wrap: wrap;
+    height: auto;
+    gap: 3px;
+  }
+  .romiku-ds
+    .ds-order-editor
+    > [data-slot="tabs"]
+    > [role="tablist"]:not(:has(.dp-tabs))
+    > [role="tab"] {
+    padding: 0 5px;
+    font-size: 13px;
+    min-height: 38px;
+  }
+  .romiku-ds .ds-order-editor .ds-item-dialog :is(input, textarea) {
+    margin-left: 0;
+  }
+}

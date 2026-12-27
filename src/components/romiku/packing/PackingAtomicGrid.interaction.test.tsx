@@ -1,4 +1,10 @@
-import { beforeEach, expect, it, vi } from "vitest";
+import { page } from "vitest/browser";
+import { beforeAll, beforeEach, expect, it, vi } from "vitest";
+
+// These tests exercise the desktop table unless they request a phone viewport.
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
 import { render } from "vitest-browser-react";
 import { CoreAdminContext } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";

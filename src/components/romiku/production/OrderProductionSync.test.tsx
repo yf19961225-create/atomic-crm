@@ -1,8 +1,14 @@
+import { page } from "vitest/browser";
 import { QueryClient } from "@tanstack/react-query";
 import { CoreAdminContext } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";
 import { MemoryRouter, Routes, Route } from "react-router";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+
+// These tests exercise the desktop table unless they request a phone viewport.
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
 import { render } from "vitest-browser-react";
 import { OrderProductionPanel } from "./OrderProductionPanel";
 import { FulfillmentDetail } from "./FulfillmentPages";

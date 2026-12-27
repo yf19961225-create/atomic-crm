@@ -193,7 +193,7 @@ export function ProductionCreate() {
         </label>
       )}
       <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto rounded border">
-        <table className="romiku-items-table w-full min-w-[760px] table-fixed text-left text-sm">
+        <table className="dp-allocate romiku-items-table w-full min-w-[760px] table-fixed text-left text-sm">
           <colgroup>
             {itemColumns.map((column) => (
               <col key={column.label} style={{ width: column.width }} />

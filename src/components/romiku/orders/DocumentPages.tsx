@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import {
   useDocumentBackLink,
   useDocumentListPosition,
@@ -754,6 +755,7 @@ function DocumentEditor({
       setMessage(errorMessage(cause));
     }
   };
+  const phone = useIsMobile();
   const savePending = useRef(false);
   const submittedDraft = useRef<string | null>(null);
   const [recoveredSave, setRecoveredSave] = useState<DocumentSnapshot | null>(
@@ -844,6 +846,37 @@ function DocumentEditor({
       ],
     },
   ];
+  const secondary = (
+    <>
+      {tabs.map((tab) => (
+        <TabsTrigger key={tab.name} value={tab.name}>
+          {tab.name}
+        </TabsTrigger>
+      ))}
+      <TabsTrigger value="history">记录</TabsTrigger>
+    </>
+  );
+  const otherTabs = phone ? (
+    <details
+      className="dp-tabs"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget))
+          e.currentTarget.open = false;
+      }}
+    >
+      <summary>更多⌄</summary>
+      <div
+        onClick={(e) => {
+          const menu = e.currentTarget.closest("details");
+          if (menu) menu.open = false;
+        }}
+      >
+        {secondary}
+      </div>
+    </details>
+  ) : (
+    secondary
+  );
   const editActions = (
     <>
       {session.editing ? (
@@ -984,6 +1017,11 @@ function DocumentEditor({
   );
   const lineItems = items.data && (
     <CommercialLineItemsTable
+      phoneSettings={languageSelector}
+      phoneSave={{
+        run: save,
+        disabled: busy || session.pasting || !!recoveredSave,
+      }}
       kind={kind}
       documentId={String(record.id)}
       items={session.items}
@@ -1139,15 +1177,10 @@ function DocumentEditor({
             <TabsTrigger value="items">产品明细</TabsTrigger>
             <TabsTrigger value="payments">收款</TabsTrigger>
             <TabsTrigger value="production">生产</TabsTrigger>
-            {tabs.map((tab) => (
-              <TabsTrigger key={tab.name} value={tab.name}>
-                {tab.name}
-              </TabsTrigger>
-            ))}
-            <TabsTrigger value="history">记录</TabsTrigger>
+            {otherTabs}
           </TabsList>
           <TabsContent forceMount value="items" className={pane}>
-            {languageSelector}
+            {!phone && languageSelector}
             {lineItems}
             {financialSummary}
           </TabsContent>
@@ -1234,15 +1267,10 @@ function DocumentEditor({
         <TabsList className="flex h-auto flex-wrap justify-start">
           <TabsTrigger value="items">产品明细</TabsTrigger>
           <TabsTrigger value="payments">收款条件</TabsTrigger>
-          {tabs.map((tab) => (
-            <TabsTrigger key={tab.name} value={tab.name}>
-              {tab.name}
-            </TabsTrigger>
-          ))}
-          <TabsTrigger value="history">记录</TabsTrigger>
+          {otherTabs}
         </TabsList>
         <TabsContent forceMount value="items" className={piPane}>
-          {languageSelector}
+          {!phone && languageSelector}
           {lineItems}
           {financialSummary}
         </TabsContent>

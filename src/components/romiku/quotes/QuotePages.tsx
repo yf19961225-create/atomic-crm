@@ -1,3 +1,4 @@
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useListParams } from "../shared/useListParams";
 import {
   useDocumentBackLink,
@@ -471,6 +472,7 @@ function QuoteEditor({
     if (enabled && Number.isFinite(rate) && rate > 0)
       session.setItems(repriceQuoteItems(rate));
   };
+  const phone = useIsMobile();
   const savePending = useRef(false);
   const submittedDraft = useRef<string | null>(null);
   const [recoveredSave, setRecoveredSave] = useState<DocumentSnapshot | null>(
@@ -537,6 +539,17 @@ function QuoteEditor({
       setMessage(errorMessage(cause));
     }
   };
+  const languageSelector = (
+    <ProductLanguageSelector
+      value={session.values.document_language}
+      editable={session.editing}
+      items={session.items}
+      onChange={(language, nextItems) => {
+        session.setValues({ ...session.values, document_language: language });
+        if (nextItems) session.setItems(nextItems);
+      }}
+    />
+  );
   const back = useDocumentBackLink("/quotes");
   const margins = useQuoteMargins(
     { ...record, ...session.values },
@@ -634,15 +647,7 @@ function QuoteEditor({
         保留来源链接；报价单修改仅应用于此单据。
       </p>
       <StatusHistoryPanel resourceType="quote" resourceId={String(record.id)} />
-      <ProductLanguageSelector
-        value={session.values.document_language}
-        editable={session.editing}
-        items={session.items}
-        onChange={(language, nextItems) => {
-          session.setValues({ ...session.values, document_language: language });
-          if (nextItems) session.setItems(nextItems);
-        }}
-      />
+      {!phone && languageSelector}
       <DocumentHeaderSummary
         kind="quote"
         editable={session.editing}
@@ -699,6 +704,11 @@ function QuoteEditor({
         >
           {items.data && (
             <CommercialLineItemsTable
+              phoneSettings={languageSelector}
+              phoneSave={{
+                run: save,
+                disabled: busy || session.pasting || !!recoveredSave,
+              }}
               kind="quote"
               documentId={String(record.id)}
               items={session.items}

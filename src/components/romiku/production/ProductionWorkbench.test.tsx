@@ -4,7 +4,12 @@ import { saveProductionWorkspace } from "./productionWorkspace";
 import { hasAppDraft } from "../updates/drafts";
 import { QueryClient } from "@tanstack/react-query";
 import { OrderProductionPanel } from "./OrderProductionPanel";
-import { expect, it, vi } from "vitest";
+import { beforeAll, expect, it, vi } from "vitest";
+
+// These tests exercise the desktop table unless they request a phone viewport.
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
 import { page } from "vitest/browser";
 import { render } from "vitest-browser-react";
 import { CoreAdminContext } from "ra-core";
@@ -1187,4 +1192,39 @@ it("keeps the existing label on a failed customer read and allows retry", async 
   await clickAction("导入客户小标签");
   await clickAction("确认覆盖");
   await expect.element(field("小标签格式文字")).toHaveValue("SG726");
+});
+
+it("phone product respects production edit mode", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { screen } = await setup();
+    await screen.getByRole("button", { name: "展开明细 G03" }).click();
+    await screen.getByRole("button", { name: "编辑", exact: true }).click();
+    await screen.getByRole("button", { name: "编辑明细 G03" }).click();
+    await screen.getByLabelText("总数量 G03", { exact: true }).fill("30");
+    await screen.getByRole("button", { name: "完成编辑" }).click();
+    await expect
+      .element(screen.getByRole("button", { name: "编辑明细 G03" }))
+      .toHaveTextContent("30");
+    expect(rpc).not.toHaveBeenCalled();
+    rpc.mockResolvedValue({
+      data: { ok: false, message: "测试冲突" },
+      error: null,
+    });
+    await screen.getByRole("button", { name: "编辑明细 G03" }).click();
+    await screen.getByRole("button", { name: "保存整单" }).click();
+    await expect
+      .element(screen.getByRole("alert"))
+      .toHaveTextContent("测试冲突");
+    expect(rpc).toHaveBeenCalledOnce();
+    expect(rpc.mock.calls[0][1].items).toContainEqual(
+      expect.objectContaining({ id: "l2", quantity: 30 }),
+    );
+    await screen.getByRole("button", { name: "编辑明细 G03" }).click();
+    await expect
+      .element(screen.getByLabelText("总数量 G03", { exact: true }))
+      .toHaveValue(30);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

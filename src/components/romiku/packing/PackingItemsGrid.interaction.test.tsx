@@ -1,5 +1,10 @@
-import { afterEach, expect, it, vi } from "vitest";
-import { userEvent } from "vitest/browser";
+import { beforeAll, afterEach, expect, it, vi } from "vitest";
+
+// These tests exercise the desktop table unless they request a phone viewport.
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
+import { userEvent, page } from "vitest/browser";
 import { useState } from "react";
 import { render } from "vitest-browser-react";
 import { CoreAdminContext, type RaRecord } from "ra-core";
@@ -411,4 +416,30 @@ it("recovers an atomic commit with a lost response through request result lookup
     .element(screen.getByRole("button", { name: "保存", exact: true }))
     .toBeDisabled();
   expect(write).toHaveBeenCalledTimes(1);
+});
+
+it("phone product calculates quantity across sheet opens", async () => {
+  await page.viewport(390, 844);
+  try {
+    const { screen, provider } = await fixture();
+    const edit = screen.getByRole("button", { name: "编辑明细 SUN5" });
+    await edit.click();
+    await screen.getByLabelText("cartons SUN5").fill("5");
+    await screen.getByLabelText("qty_per_carton SUN5").fill("32");
+    await screen.getByRole("button", { name: "完成编辑" }).click();
+    await edit.click();
+    await expect
+      .element(screen.getByLabelText("quantity SUN5"))
+      .toHaveValue("160");
+    await screen.getByRole("button", { name: "保存整单" }).click();
+    await expect
+      .poll(
+        async () =>
+          (await provider.getOne("romiku_packing_items", { id: "line" })).data
+            .quantity,
+      )
+      .toBe(160);
+  } finally {
+    await page.viewport(1280, 900);
+  }
 });

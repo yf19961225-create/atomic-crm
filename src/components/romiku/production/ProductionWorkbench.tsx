@@ -1,3 +1,9 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  PhoneProducts,
+  PhoneFields,
+  type DocumentLine,
+} from "../mobile/DocumentProducts";
 import { CustomerMarkImport } from "./CustomerMarkImport";
 import { ProductionSupplierSelect } from "./ProductionSupplierSelect";
 import { ProductionDueControls } from "../workbench/ProductionDueControls";
@@ -281,6 +287,216 @@ export function ProductionWorkbench({
     shownProfile = editing
       ? profile
       : normalizeProductionInstructions(record.marking_snapshot);
+  const phone = useIsMobile();
+  const [active, select] = useState<string | null>(null);
+  const renderLine = (line: (typeof visible)[number]) => {
+    const packaging = line.packaging_snapshot || {};
+    const allocation = source.data?.find(
+      (i) => i.id === line.source_order_item_id,
+    );
+    const capacity = allocation
+      ? Math.max(
+          0,
+          documentCapacity(allocation, record.id) -
+            visible
+              .filter(
+                (i) =>
+                  i.id !== line.id &&
+                  i.source_order_item_id === line.source_order_item_id,
+              )
+              .reduce((n, i) => n + Number(i.quantity), 0),
+        )
+      : undefined;
+    const input = (
+      key: string,
+      label: string,
+      value: unknown,
+      onChange: (v: string) => void,
+      numeric = false,
+    ) =>
+      editing ? (
+        <input
+          inputMode={phone && numeric ? "decimal" : undefined}
+          type={numeric ? "number" : "text"}
+          step={numeric ? "any" : undefined}
+          min={numeric ? (key === "quantity" ? "0.0001" : "0") : undefined}
+          max={
+            key === "quantity" && draft.status !== "cancelled"
+              ? capacity
+              : undefined
+          }
+          className="block w-full min-w-0 rounded border px-2 py-1"
+          aria-label={`${label} ${line.sku}`}
+          value={value == null ? "" : String(value)}
+          onChange={(e) => onChange(e.target.value)}
+        />
+      ) : (
+        <span>{value == null || value === "" ? "—" : String(value)}</span>
+      );
+    return (
+      <tr key={line.id} className="border-t align-top">
+        <td className="p-3">
+          {line.sku}
+          {editing && allocation && <AllocationDetails item={allocation} />}
+        </td>
+        <td className="p-3">
+          {input("name", "产品名称", line.product_snapshot?.name, (v) =>
+            change(line.id, {
+              product_snapshot: {
+                ...line.product_snapshot,
+                name: v,
+              },
+            }),
+          )}
+        </td>
+        <td className="p-3">
+          <ProductSnapshotImage
+            sku={line.sku}
+            imageUrl={line.product_snapshot?.image_url}
+            sizeClassName="size-12"
+          />
+          {editing && (
+            <details>
+              <summary>图片 URL</summary>
+              {input(
+                "image_url",
+                "产品图片",
+                line.product_snapshot?.image_url,
+                (v) =>
+                  change(line.id, {
+                    product_snapshot: {
+                      ...line.product_snapshot,
+                      image_url: v,
+                    },
+                  }),
+              )}
+            </details>
+          )}
+        </td>
+        <td className="p-3">
+          {input(
+            "specification",
+            "产品规格",
+            line.product_snapshot?.specification,
+            (v) =>
+              change(line.id, {
+                product_snapshot: {
+                  ...line.product_snapshot,
+                  specification: v,
+                },
+              }),
+          )}
+          {editing && (
+            <details>
+              <summary>生产备注</summary>
+              <textarea
+                className="w-full min-w-0 resize-y rounded border p-1"
+                aria-label={`生产备注 ${line.sku}`}
+                value={line.production_note_zh || ""}
+                onChange={(e) =>
+                  change(line.id, {
+                    production_note_zh: e.target.value,
+                  })
+                }
+              />
+            </details>
+          )}
+          {!editing && line.production_note_zh && (
+            <p>{line.production_note_zh}</p>
+          )}
+        </td>
+        <td className="p-3 text-right">
+          {input(
+            "cartons",
+            "箱数",
+            packaging.cartons ?? packaging.carton_qty,
+            (v) =>
+              change(line.id, {
+                packaging_snapshot: { ...packaging, cartons: v },
+              }),
+            true,
+          )}
+        </td>
+        <td className="p-3 text-right">
+          {input(
+            "qty_per_carton",
+            "装箱数",
+            packaging.qty_per_carton,
+            (v) => changePacking(line, { qty_per_carton: v }),
+            true,
+          )}
+        </td>
+        <td className="p-3 text-right">
+          {input(
+            "quantity",
+            "总数量",
+            line.quantity,
+            (v) => changePacking(line, { quantity: v }),
+            true,
+          )}
+          {editing &&
+            Number(packaging.cartons) > 0 &&
+            Number(packaging.qty_per_carton) > 0 &&
+            Number(packaging.cartons) * Number(packaging.qty_per_carton) !==
+              Number(line.quantity) && (
+              <p className="max-w-36 text-xs text-amber-800">
+                总数量与箱数 × 装箱数不一致；仍可按本次生产数量保存。
+              </p>
+            )}
+        </td>
+        <td className="p-3">
+          {editing ? (
+            <ProductionBarcode
+              line={line}
+              onChange={(barcode_number) => change(line.id, { barcode_number })}
+            />
+          ) : (
+            <span className="font-mono">{line.barcode_number || "—"}</span>
+          )}
+        </td>
+        <td className="p-3">
+          <details key={editing ? "edit" : "view"}>
+            <summary className="ds-more">⋯ 更多</summary>
+            <Button
+              className="h-auto w-full whitespace-normal break-all p-1"
+              variant="outline"
+              onClick={() =>
+                setSpecial((s) =>
+                  s === String(line.id) ? null : String(line.id),
+                )
+              }
+            >
+              其他特殊要求 {line.sku}
+            </Button>
+          </details>
+        </td>
+      </tr>
+    );
+  };
+  const specialPanel = visible
+    .filter((i) => String(i.id) === special)
+    .map((line) => (
+      <section key={line.id} className="rounded border p-4 space-y-3">
+        <h3>{line.sku} · 特殊要求</h3>
+        <p className="text-xs text-muted-foreground">{ITEM_XLSX_WARNING}。</p>
+        {editing ? (
+          <ItemOverrideFields
+            value={line.marking_override}
+            onChange={(marking_override) =>
+              change(line.id, { marking_override })
+            }
+          />
+        ) : (
+          <>
+            <ResolvedItemInstructions
+              common={shownProfile}
+              override={line.marking_override}
+            />
+            <Button onClick={start}>编辑整张生产单</Button>
+          </>
+        )}
+      </section>
+    ));
   return (
     <InstructionUploadContext.Provider
       value={(active) => setUploads((n) => Math.max(0, n + (active ? 1 : -1)))}
@@ -603,259 +819,106 @@ export function ProductionWorkbench({
               )}
             </div>
           )}
-          <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto rounded border">
-            <table className="romiku-items-table w-full min-w-[1056px] table-fixed text-left text-sm">
-              <colgroup>
-                {itemColumns.map((column) => (
-                  <col key={column.label} style={{ width: column.width }} />
-                ))}
-              </colgroup>
-              <thead>
-                <tr>
-                  {itemColumns.map((column) => (
-                    <th
-                      key={column.label}
-                      className={column.numeric ? "text-right" : "text-left"}
-                    >
-                      {column.label}
-                    </th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {visible.map((line) => {
-                  const packaging = line.packaging_snapshot || {};
-                  const allocation = source.data?.find(
-                    (i) => i.id === line.source_order_item_id,
-                  );
-                  const capacity = allocation
-                    ? Math.max(
-                        0,
-                        documentCapacity(allocation, record.id) -
-                          visible
-                            .filter(
-                              (i) =>
-                                i.id !== line.id &&
-                                i.source_order_item_id ===
-                                  line.source_order_item_id,
-                            )
-                            .reduce((n, i) => n + Number(i.quantity), 0),
-                      )
-                    : undefined;
-                  const input = (
-                    key: string,
-                    label: string,
-                    value: unknown,
-                    onChange: (v: string) => void,
-                    numeric = false,
-                  ) =>
-                    editing ? (
-                      <input
-                        type={numeric ? "number" : "text"}
-                        step={numeric ? "any" : undefined}
-                        min={
-                          numeric
-                            ? key === "quantity"
-                              ? "0.0001"
-                              : "0"
-                            : undefined
-                        }
-                        max={
-                          key === "quantity" && draft.status !== "cancelled"
-                            ? capacity
-                            : undefined
-                        }
-                        className="block w-full min-w-0 rounded border px-2 py-1"
-                        aria-label={`${label} ${line.sku}`}
-                        value={value == null ? "" : String(value)}
-                        onChange={(e) => onChange(e.target.value)}
-                      />
-                    ) : (
-                      <span>
-                        {value == null || value === "" ? "—" : String(value)}
-                      </span>
-                    );
-                  return (
-                    <tr key={line.id} className="border-t align-top">
-                      <td className="p-3">
-                        {line.sku}
-                        {editing && allocation && (
-                          <AllocationDetails item={allocation} />
-                        )}
-                      </td>
-                      <td className="p-3">
-                        {input(
-                          "name",
-                          "产品名称",
-                          line.product_snapshot?.name,
-                          (v) =>
-                            change(line.id, {
-                              product_snapshot: {
-                                ...line.product_snapshot,
-                                name: v,
-                              },
-                            }),
-                        )}
-                      </td>
-                      <td className="p-3">
-                        <ProductSnapshotImage
-                          sku={line.sku}
-                          imageUrl={line.product_snapshot?.image_url}
-                          sizeClassName="size-12"
+          {phone ? (
+            <PhoneProducts
+              active={active}
+              select={(id) => {
+                select(id);
+                setSpecial(null);
+              }}
+              save={{ run: save, disabled }}
+              summary={
+                <>
+                  <b>
+                    {productionStatusLabel((editing ? draft : record).status)}
+                  </b>
+                  <span>
+                    工厂交期 ·{" "}
+                    {productionDueDateLabel(
+                      (editing ? draft : record).factory_due_at,
+                    )}
+                  </span>
+                </>
+              }
+              lines={visible.map((line): DocumentLine => {
+                const pack = line.packaging_snapshot || {};
+                return {
+                  id: String(line.id),
+                  sku: String(line.sku ?? ""),
+                  name: line.product_snapshot?.name,
+                  image: line.product_snapshot?.image_url,
+                  caption:
+                    (pack.cartons ?? pack.carton_qty ?? "—") +
+                    " 箱 × " +
+                    (pack.qty_per_carton ?? "—"),
+                  value: "共 " + line.quantity + " 件",
+                  fields: [
+                    ["产品规格", line.product_snapshot?.specification],
+                    ["总数量", line.quantity],
+                    ["条形码", line.barcode_number],
+                    ["生产备注", line.production_note_zh],
+                  ],
+                };
+              })}
+              more={
+                !editing
+                  ? (i) => (
+                      <>
+                        <Button
+                          variant="outline"
+                          onClick={() => setSpecial(String(visible[i].id))}
+                        >
+                          其他特殊要求 {visible[i].sku}
+                        </Button>
+                        {special === String(visible[i].id) && specialPanel}
+                      </>
+                    )
+                  : undefined
+              }
+              editor={
+                editing
+                  ? (i) => (
+                      <>
+                        <PhoneFields
+                          row={renderLine(visible[i])}
+                          labels={itemColumns.map((c) => c.label)}
                         />
-                        {editing && (
-                          <details>
-                            <summary>图片 URL</summary>
-                            {input(
-                              "image_url",
-                              "产品图片",
-                              line.product_snapshot?.image_url,
-                              (v) =>
-                                change(line.id, {
-                                  product_snapshot: {
-                                    ...line.product_snapshot,
-                                    image_url: v,
-                                  },
-                                }),
-                            )}
-                          </details>
-                        )}
-                      </td>
-                      <td className="p-3">
-                        {input(
-                          "specification",
-                          "产品规格",
-                          line.product_snapshot?.specification,
-                          (v) =>
-                            change(line.id, {
-                              product_snapshot: {
-                                ...line.product_snapshot,
-                                specification: v,
-                              },
-                            }),
-                        )}
-                        {editing && (
-                          <details>
-                            <summary>生产备注</summary>
-                            <textarea
-                              className="w-full min-w-0 resize-y rounded border p-1"
-                              aria-label={`生产备注 ${line.sku}`}
-                              value={line.production_note_zh || ""}
-                              onChange={(e) =>
-                                change(line.id, {
-                                  production_note_zh: e.target.value,
-                                })
-                              }
-                            />
-                          </details>
-                        )}
-                        {!editing && line.production_note_zh && (
-                          <p>{line.production_note_zh}</p>
-                        )}
-                      </td>
-                      <td className="p-3 text-right">
-                        {input(
-                          "cartons",
-                          "箱数",
-                          packaging.cartons ?? packaging.carton_qty,
-                          (v) =>
-                            change(line.id, {
-                              packaging_snapshot: { ...packaging, cartons: v },
-                            }),
-                          true,
-                        )}
-                      </td>
-                      <td className="p-3 text-right">
-                        {input(
-                          "qty_per_carton",
-                          "装箱数",
-                          packaging.qty_per_carton,
-                          (v) => changePacking(line, { qty_per_carton: v }),
-                          true,
-                        )}
-                      </td>
-                      <td className="p-3 text-right">
-                        {input(
-                          "quantity",
-                          "总数量",
-                          line.quantity,
-                          (v) => changePacking(line, { quantity: v }),
-                          true,
-                        )}
-                        {editing &&
-                          Number(packaging.cartons) > 0 &&
-                          Number(packaging.qty_per_carton) > 0 &&
-                          Number(packaging.cartons) *
-                            Number(packaging.qty_per_carton) !==
-                            Number(line.quantity) && (
-                            <p className="max-w-36 text-xs text-amber-800">
-                              总数量与箱数 ×
-                              装箱数不一致；仍可按本次生产数量保存。
-                            </p>
-                          )}
-                      </td>
-                      <td className="p-3">
-                        {editing ? (
-                          <ProductionBarcode
-                            line={line}
-                            onChange={(barcode_number) =>
-                              change(line.id, { barcode_number })
-                            }
-                          />
-                        ) : (
-                          <span className="font-mono">
-                            {line.barcode_number || "—"}
-                          </span>
-                        )}
-                      </td>
-                      <td className="p-3">
-                        <details key={editing ? "edit" : "view"}>
-                          <summary className="ds-more">⋯ 更多</summary>
-                          <Button
-                            className="h-auto w-full whitespace-normal break-all p-1"
-                            variant="outline"
-                            onClick={() =>
-                              setSpecial((s) =>
-                                s === String(line.id) ? null : String(line.id),
-                              )
-                            }
-                          >
-                            其他特殊要求 {line.sku}
-                          </Button>
-                        </details>
-                      </td>
+                        {specialPanel}
+                      </>
+                    )
+                  : undefined
+              }
+            />
+          ) : (
+            <>
+              {" "}
+              <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto rounded border">
+                <table className="romiku-items-table w-full min-w-[1056px] table-fixed text-left text-sm">
+                  <colgroup>
+                    {itemColumns.map((column) => (
+                      <col key={column.label} style={{ width: column.width }} />
+                    ))}
+                  </colgroup>
+                  <thead>
+                    <tr>
+                      {itemColumns.map((column) => (
+                        <th
+                          key={column.label}
+                          className={
+                            column.numeric ? "text-right" : "text-left"
+                          }
+                        >
+                          {column.label}
+                        </th>
+                      ))}
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-          {visible
-            .filter((i) => String(i.id) === special)
-            .map((line) => (
-              <section key={line.id} className="rounded border p-4 space-y-3">
-                <h3>{line.sku} · 特殊要求</h3>
-                <p className="text-xs text-muted-foreground">
-                  {ITEM_XLSX_WARNING}。
-                </p>
-                {editing ? (
-                  <ItemOverrideFields
-                    value={line.marking_override}
-                    onChange={(marking_override) =>
-                      change(line.id, { marking_override })
-                    }
-                  />
-                ) : (
-                  <>
-                    <ResolvedItemInstructions
-                      common={shownProfile}
-                      override={line.marking_override}
-                    />
-                    <Button onClick={start}>编辑整张生产单</Button>
-                  </>
-                )}
-              </section>
-            ))}
+                  </thead>
+                  <tbody>{visible.map(renderLine)}</tbody>
+                </table>
+              </div>
+              {specialPanel}
+            </>
+          )}
           {editing && (
             <label className="block">
               从所属订单添加产品

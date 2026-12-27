@@ -1,3 +1,9 @@
+import { useIsMobile } from "@/hooks/use-mobile";
+import {
+  PhoneProducts,
+  PhoneFields,
+  type DocumentLine,
+} from "../mobile/DocumentProducts";
 import {
   saveDocumentAtomically,
   resolveDocumentSave,
@@ -126,6 +132,8 @@ export function PackingItemsGrid({
   const nextProductRef = useRef<HTMLInputElement>(null);
   const pendingFocus = useRef<string | null>(null);
   const rowInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+  const phone = useIsMobile();
+  const [active, select] = useState<string | null>(null);
   const [locateText, setLocateText] = useState("");
   const [locateOpen, setLocateOpen] = useState(false);
   const [locateIndex, setLocateIndex] = useState(0);
@@ -180,6 +188,10 @@ export function PackingItemsGrid({
         )
     : [];
   const locate = (id: string) => {
+    if (phone) {
+      select(id);
+      return;
+    }
     rowInputRefs.current[id]?.focus();
     rowInputRefs.current[id]?.scrollIntoView({
       block: "nearest",
@@ -199,6 +211,7 @@ export function PackingItemsGrid({
     const next = draft[index + 1];
     if (next) locate(String(next.id));
     else if (!parent.order_id) {
+      if (phone) select(null);
       nextProductRef.current?.focus();
       nextProductRef.current?.select();
     }
@@ -261,7 +274,8 @@ export function PackingItemsGrid({
     )
       return;
     const id = crypto.randomUUID();
-    pendingFocus.current = id;
+    if (phone) select(id);
+    else pendingFocus.current = id;
     setDraft((current) => [
       ...current,
       {
@@ -270,6 +284,201 @@ export function PackingItemsGrid({
         source_order_item_id: null,
       },
     ]);
+  };
+  const labels = [
+    "No.",
+    "货号",
+    "产品名称",
+    "图片",
+    "产品规格",
+    "箱数",
+    "Qty/Ctn",
+    "Unit",
+    "总数量",
+    "长(cm)",
+    "宽(cm)",
+    "高(cm)",
+    "CBM",
+    "Weight",
+    "Total CBM",
+    "Total Weight",
+    "操作",
+  ];
+  const renderLine = (item: Row, index: number) => {
+    const computed = packingComputedValues(item);
+    const input = (key: string) => (
+      <input
+        aria-label={`${key} ${item.sku}`}
+        ref={
+          key === "cartons"
+            ? (element) => {
+                rowInputRefs.current[String(item.id)] = element;
+              }
+            : undefined
+        }
+        onKeyDown={(event) => advance(event, index)}
+        className="block w-full min-w-0 rounded border p-1 text-right"
+        type="number"
+        inputMode={phone ? "decimal" : undefined}
+        min="0"
+        step={key === "cartons" ? "1" : "any"}
+        placeholder="0"
+        value={inputValue(item[key])}
+        onChange={(event) => change(index, key, event.target.value)}
+      />
+    );
+    const calculated = (key: string, value: number | string) => (
+      <input
+        aria-label={`${key} ${item.sku}`}
+        className="block w-full min-w-0 bg-transparent p-1 text-right tabular-nums"
+        readOnly
+        value={value}
+      />
+    );
+    return (
+      <tr className="border-t" key={String(item.id)}>
+        <td className="p-2">{index + 1}</td>
+        <td className="p-2">{String(item.sku || "")}</td>
+        <td className="p-2">
+          {String((item.product_snapshot as any)?.name || "")}
+        </td>
+        <td className="p-2">
+          <ProductSnapshotImage
+            sku={String(item.sku || "")}
+            imageUrl={(item.product_snapshot as Row)?.image_url}
+            sizeClassName="h-8 w-8"
+          />
+        </td>
+        <td className="break-words p-2">
+          {String((item.product_snapshot as Row)?.specification || "")}
+        </td>
+        <td className="min-w-0 p-1">{input("cartons")}</td>
+        <td className="min-w-0 p-1">{input("qty_per_carton")}</td>
+        <td className="min-w-0 p-1">
+          <input
+            aria-label={`unit ${item.sku}`}
+            onKeyDown={(event) => advance(event, index)}
+            className="block w-full min-w-0 rounded border p-1"
+            value={String((item.product_snapshot as Row)?.unit || "")}
+            onChange={(event) => changeUnit(index, event.target.value)}
+          />
+        </td>
+        <td className="min-w-0 p-1">
+          {calculated("quantity", computed.quantity)}
+        </td>
+        {["length_cm", "width_cm", "height_cm"].map((key) => (
+          <td className="min-w-0 p-1" key={key}>
+            {input(key)}
+          </td>
+        ))}
+        <td className="min-w-0 p-1">
+          {calculated("carton_cbm", computed.perCbm.replace(" m³", ""))}
+        </td>
+        <td className="min-w-0 p-1">{input("carton_weight_kg")}</td>
+        <td className="min-w-0 p-1">
+          {calculated("total_cbm", computed.totalCbm.replace(" m³", ""))}
+        </td>
+        <td className="min-w-0 p-1">
+          {calculated(
+            "total_weight_kg",
+            computed.totalWeight.replace(" kg", ""),
+          )}
+        </td>
+        <td className="relative p-1 text-center">
+          <Button
+            aria-label={`更多操作 ${item.sku}`}
+            className="h-7 w-7 p-0"
+            type="button"
+            variant="ghost"
+            onClick={() =>
+              setMenuId((current) =>
+                current === String(item.id) ? null : String(item.id),
+              )
+            }
+          >
+            ⋯
+          </Button>
+          {menuId === String(item.id) && (
+            <div className="absolute right-0 z-10 mt-1 rounded border bg-background p-1 shadow">
+              <Button
+                className="whitespace-nowrap"
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  setMenuId(null);
+                  select(null);
+                  setPendingDelete(item);
+                }}
+              >
+                从此装箱单删除
+              </Button>
+            </div>
+          )}
+        </td>
+      </tr>
+    );
+  };
+  const blankField = (
+    <ProductLibraryLookup
+      key={draft.length}
+      wideCommercial
+      inputRef={nextProductRef}
+      capturePacking
+      includeUnit
+      onManualSku={() => undefined}
+      onSelected={addCatalogProduct}
+    />
+  );
+  const savePacking = async () => {
+    setSaving(true);
+    setFailure("");
+    try {
+      submittedDraft.current ??= editableSnapshot(draft);
+      const result = await saveDocumentAtomically(provider, {
+        kind: "packing",
+        documentId: String(parent.id),
+        expectedRevision: revision,
+        header: {},
+        items: draft.map((row, index) =>
+          packingItemPayload({
+            ...row,
+            position: row.position ?? index + 1,
+            quantity: packingQuantity(row),
+            ...Object.fromEntries(
+              editable.map((key) => [
+                key,
+                row[key] === ""
+                  ? key === "qty_per_carton"
+                    ? null
+                    : 0
+                  : key === "qty_per_carton" && row[key] == null
+                    ? null
+                    : Number(row[key] ?? 0),
+              ]),
+            ),
+          }),
+        ),
+      });
+      submittedDraft.current = null;
+      setDraft(result.items);
+      setBaseline(result.items);
+      setRevision(result.revision);
+      await onSaved();
+    } catch (cause) {
+      if (
+        !(await pendingDocumentIntent(
+          provider,
+          "packing",
+          String(parent.id),
+        ).catch(() => true))
+      )
+        submittedDraft.current = null;
+      setFailure(
+        cause instanceof Error ? cause.message : "保存装箱产品项失败。",
+      );
+    } finally {
+      setSaving(false);
+    }
   };
   return (
     <section className="ds-packing-lines space-y-3">
@@ -294,65 +503,13 @@ export function PackingItemsGrid({
           <Button
             type="button"
             disabled={!dirty || saving}
-            onClick={async () => {
-              setSaving(true);
-              setFailure("");
-              try {
-                submittedDraft.current ??= editableSnapshot(draft);
-                const result = await saveDocumentAtomically(provider, {
-                  kind: "packing",
-                  documentId: String(parent.id),
-                  expectedRevision: revision,
-                  header: {},
-                  items: draft.map((row, index) =>
-                    packingItemPayload({
-                      ...row,
-                      position: row.position ?? index + 1,
-                      quantity: packingQuantity(row),
-                      ...Object.fromEntries(
-                        editable.map((key) => [
-                          key,
-                          row[key] === ""
-                            ? key === "qty_per_carton"
-                              ? null
-                              : 0
-                            : key === "qty_per_carton" && row[key] == null
-                              ? null
-                              : Number(row[key] ?? 0),
-                        ]),
-                      ),
-                    }),
-                  ),
-                });
-                submittedDraft.current = null;
-                setDraft(result.items);
-                setBaseline(result.items);
-                setRevision(result.revision);
-                await onSaved();
-              } catch (cause) {
-                if (
-                  !(await pendingDocumentIntent(
-                    provider,
-                    "packing",
-                    String(parent.id),
-                  ).catch(() => true))
-                )
-                  submittedDraft.current = null;
-                setFailure(
-                  cause instanceof Error
-                    ? cause.message
-                    : "保存装箱产品项失败。",
-                );
-              } finally {
-                setSaving(false);
-              }
-            }}
+            onClick={savePacking}
           >
             保存
           </Button>
         </div>
       </div>
-      {parent.order_id ? (
+      {parent.order_id && !phone ? (
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">
             已在创建时自动导入此订单全部剩余产品。
@@ -425,204 +582,125 @@ export function PackingItemsGrid({
           </div>
         </div>
       ) : null}
-      <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto">
-        <table className="romiku-items-table w-full min-w-[1380px] table-fixed text-sm">
-          <colgroup>
-            {packingColumnKeys.map((key) => (
-              <col key={key} style={{ width: packingColumnWidths[key] }} />
-            ))}
-          </colgroup>
-          <thead>
-            <tr>
-              {[
-                "No.",
-                "货号",
-                "产品名称",
-                "图片",
-                "产品规格",
-                "箱数",
-                "Qty/Ctn",
-                "Unit",
-                "总数量",
-                "长(cm)",
-                "宽(cm)",
-                "高(cm)",
-                "CBM",
-                "Weight",
-                "Total CBM",
-                "Total Weight",
-                "操作",
-              ].map((label, index) => (
-                <th
-                  className={`whitespace-nowrap p-2 ${index >= 5 && index <= 15 && index !== 7 ? "text-right" : "text-left"}`}
-                  key={label}
-                >
-                  {label}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {draft.map((item, index) => {
+      {phone ? (
+        <>
+          <PhoneProducts
+            active={active}
+            select={(id) => {
+              setMenuId(null);
+              select(id);
+            }}
+            save={{ run: savePacking, disabled: !dirty || saving }}
+            summary={
+              <>
+                <b>
+                  {total.cartons} 箱 · {total.quantity} 件
+                </b>
+                <span>
+                  {total.cbm.toFixed(3)} m³ {total.weight.toFixed(2)} kg
+                </span>
+              </>
+            }
+            lines={draft.map((item): DocumentLine => {
+              const product = item.product_snapshot as Row;
               const computed = packingComputedValues(item);
-              const input = (key: string) => (
-                <input
-                  aria-label={`${key} ${item.sku}`}
-                  ref={
-                    key === "cartons"
-                      ? (element) => {
-                          rowInputRefs.current[String(item.id)] = element;
-                        }
-                      : undefined
-                  }
-                  onKeyDown={(event) => advance(event, index)}
-                  className="block w-full min-w-0 rounded border p-1 text-right"
-                  type="number"
-                  min="0"
-                  step={key === "cartons" ? "1" : "any"}
-                  placeholder="0"
-                  value={inputValue(item[key])}
-                  onChange={(event) => change(index, key, event.target.value)}
-                />
-              );
-              const calculated = (key: string, value: number | string) => (
-                <input
-                  aria-label={`${key} ${item.sku}`}
-                  className="block w-full min-w-0 bg-transparent p-1 text-right tabular-nums"
-                  readOnly
-                  value={value}
-                />
-              );
-              return (
-                <tr className="border-t" key={String(item.id)}>
-                  <td className="p-2">{index + 1}</td>
-                  <td className="p-2">{String(item.sku || "")}</td>
-                  <td className="p-2">
-                    {String((item.product_snapshot as any)?.name || "")}
+              return {
+                id: String(item.id),
+                sku: String(item.sku || ""),
+                image: product?.image_url,
+                name: product?.name,
+                caption:
+                  (item.cartons ?? "—") +
+                  " 箱 × " +
+                  (item.qty_per_carton ?? "—"),
+                value: computed.quantity + " " + (product?.unit || "件"),
+                secondary: computed.totalCbm + " · " + computed.totalWeight,
+                fields: [
+                  ["规格", product?.specification],
+                  [
+                    "长 × 宽 × 高",
+                    [item.length_cm, item.width_cm, item.height_cm]
+                      .map((v) => v ?? "—")
+                      .join(" × ") + " cm",
+                  ],
+                  ["每箱体积", computed.perCbm],
+                  ["每箱重量 (kg)", item.carton_weight_kg],
+                  ["总体积", computed.totalCbm],
+                  ["总重量", computed.totalWeight],
+                ],
+              };
+            })}
+            editor={(i) => (
+              <PhoneFields
+                row={renderLine(draft[i], i)}
+                labels={labels}
+                skip={["No.", "货号", "产品名称", "图片"]}
+              />
+            )}
+          />
+          {!parent.order_id && (
+            <div className="dp-add">
+              <strong>从产品库添加产品</strong>
+              {blankField}
+            </div>
+          )}
+        </>
+      ) : (
+        <div className="romiku-items-scroll w-full min-w-0 overflow-x-auto">
+          <table className="romiku-items-table w-full min-w-[1380px] table-fixed text-sm">
+            <colgroup>
+              {packingColumnKeys.map((key) => (
+                <col key={key} style={{ width: packingColumnWidths[key] }} />
+              ))}
+            </colgroup>
+            <thead>
+              <tr>
+                {labels.map((label, index) => (
+                  <th
+                    className={`whitespace-nowrap p-2 ${index >= 5 && index <= 15 && index !== 7 ? "text-right" : "text-left"}`}
+                    key={label}
+                  >
+                    {label}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {draft.map(renderLine)}
+              {!parent.order_id && (
+                <tr
+                  className="border-t bg-muted/20"
+                  aria-label="下一条装箱产品"
+                >
+                  <td className="p-2">{draft.length + 1}</td>
+                  <td colSpan={2} className="p-1">
+                    {blankField}
                   </td>
-                  <td className="p-2">
-                    <ProductSnapshotImage
-                      sku={String(item.sku || "")}
-                      imageUrl={(item.product_snapshot as Row)?.image_url}
-                      sizeClassName="h-8 w-8"
-                    />
-                  </td>
-                  <td className="break-words p-2">
-                    {String(
-                      (item.product_snapshot as Row)?.specification || "",
-                    )}
-                  </td>
-                  <td className="min-w-0 p-1">{input("cartons")}</td>
-                  <td className="min-w-0 p-1">{input("qty_per_carton")}</td>
-                  <td className="min-w-0 p-1">
-                    <input
-                      aria-label={`unit ${item.sku}`}
-                      onKeyDown={(event) => advance(event, index)}
-                      className="block w-full min-w-0 rounded border p-1"
-                      value={String((item.product_snapshot as Row)?.unit || "")}
-                      onChange={(event) =>
-                        changeUnit(index, event.target.value)
-                      }
-                    />
-                  </td>
-                  <td className="min-w-0 p-1">
-                    {calculated("quantity", computed.quantity)}
-                  </td>
-                  {["length_cm", "width_cm", "height_cm"].map((key) => (
-                    <td className="min-w-0 p-1" key={key}>
-                      {input(key)}
-                    </td>
-                  ))}
-                  <td className="min-w-0 p-1">
-                    {calculated(
-                      "carton_cbm",
-                      computed.perCbm.replace(" m³", ""),
-                    )}
-                  </td>
-                  <td className="min-w-0 p-1">{input("carton_weight_kg")}</td>
-                  <td className="min-w-0 p-1">
-                    {calculated(
-                      "total_cbm",
-                      computed.totalCbm.replace(" m³", ""),
-                    )}
-                  </td>
-                  <td className="min-w-0 p-1">
-                    {calculated(
-                      "total_weight_kg",
-                      computed.totalWeight.replace(" kg", ""),
-                    )}
-                  </td>
-                  <td className="relative p-1 text-center">
-                    <Button
-                      aria-label={`更多操作 ${item.sku}`}
-                      className="h-7 w-7 p-0"
-                      type="button"
-                      variant="ghost"
-                      onClick={() =>
-                        setMenuId((current) =>
-                          current === String(item.id) ? null : String(item.id),
-                        )
-                      }
-                    >
-                      ⋯
-                    </Button>
-                    {menuId === String(item.id) && (
-                      <div className="absolute right-0 z-10 mt-1 rounded border bg-background p-1 shadow">
-                        <Button
-                          className="whitespace-nowrap"
-                          type="button"
-                          variant="ghost"
-                          onClick={() => {
-                            setMenuId(null);
-                            setPendingDelete(item);
-                          }}
-                        >
-                          从此装箱单删除
-                        </Button>
-                      </div>
-                    )}
+                  <td colSpan={14} className="p-2 text-muted-foreground">
+                    从产品库添加产品
                   </td>
                 </tr>
-              );
-            })}
-            {!parent.order_id && (
-              <tr className="border-t bg-muted/20" aria-label="下一条装箱产品">
-                <td className="p-2">{draft.length + 1}</td>
-                <td colSpan={2} className="p-1">
-                  <ProductLibraryLookup
-                    key={draft.length}
-                    wideCommercial
-                    inputRef={nextProductRef}
-                    capturePacking
-                    includeUnit
-                    onManualSku={() => undefined}
-                    onSelected={addCatalogProduct}
-                  />
+              )}
+            </tbody>
+            <tfoot>
+              <tr className="border-t font-semibold">
+                <td colSpan={5}>合计</td>
+                <td className="text-right">{total.cartons}</td>
+                <td colSpan={2} />
+                <td className="text-right">{total.quantity}</td>
+                <td colSpan={5} />
+                <td className="whitespace-nowrap text-right">
+                  {total.cbm.toFixed(3)} m³
                 </td>
-                <td colSpan={14} className="p-2 text-muted-foreground">
-                  从产品库添加产品
+                <td className="whitespace-nowrap text-right">
+                  {total.weight.toFixed(2)} kg
                 </td>
+                <td />
               </tr>
-            )}
-          </tbody>
-          <tfoot>
-            <tr className="border-t font-semibold">
-              <td colSpan={5}>合计</td>
-              <td className="text-right">{total.cartons}</td>
-              <td colSpan={2} />
-              <td className="text-right">{total.quantity}</td>
-              <td colSpan={5} />
-              <td className="whitespace-nowrap text-right">
-                {total.cbm.toFixed(3)} m³
-              </td>
-              <td className="whitespace-nowrap text-right">
-                {total.weight.toFixed(2)} kg
-              </td>
-              <td />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+            </tfoot>
+          </table>
+        </div>
+      )}
       {pendingDelete && (
         <div
           className="flex items-center gap-2 rounded border p-3"

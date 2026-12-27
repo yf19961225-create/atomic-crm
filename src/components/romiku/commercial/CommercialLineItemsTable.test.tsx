@@ -1,7 +1,12 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { beforeAll, afterEach, expect, it, vi } from "vitest";
+
+// These tests exercise the desktop table unless they request a phone viewport.
+beforeAll(async () => {
+  await page.viewport(1280, 900);
+});
 import { useState } from "react";
 import { render } from "vitest-browser-react";
-import { userEvent } from "vitest/browser";
+import { userEvent, page } from "vitest/browser";
 import "@/index.css";
 import { CoreAdminContext } from "ra-core";
 import fakeRestDataProvider from "ra-data-fakerest";
@@ -687,5 +692,35 @@ it.each(["quote", "pi", "order"] as const)(
     expect(changes.at(-1)?.map((row) => Number(row.unit_price))).toEqual([
       22.25, 11.15, 33.5,
     ]);
+  },
+);
+
+it.each(["quote", "pi", "order"] as const)(
+  "%s phone product updates the draft between rows",
+  async (kind) => {
+    await page.viewport(390, 844);
+    try {
+      const { screen, changes } = await setup(kind, 2);
+      await screen.getByRole("button", { name: "编辑明细 SKU-1" }).click();
+      await screen.getByLabelText("单价", { exact: true }).fill("13");
+      if (kind !== "quote") {
+        await screen.getByLabelText("箱数", { exact: true }).fill("3");
+        await screen.getByLabelText("每箱数量", { exact: true }).fill("5");
+        await expect
+          .element(screen.getByLabelText("总数量", { exact: true }))
+          .toHaveValue(15);
+        await expect
+          .element(screen.getByRole("dialog"))
+          .toHaveTextContent("USD 195.00");
+      }
+      await screen.getByRole("button", { name: "下一项" }).click();
+      await expect
+        .element(screen.getByLabelText("产品名称 SKU-2"))
+        .toBeVisible();
+      await screen.getByRole("button", { name: "完成编辑" }).click();
+      expect(changes.at(-1)?.[0].unit_price).toBe(13);
+    } finally {
+      await page.viewport(1280, 900);
+    }
   },
 );
