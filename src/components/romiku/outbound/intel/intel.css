@@ -1,0 +1,594 @@
+.bi-view {
+  container-type: inline-size;
+}
+.bi-view,
+.bi-line,
+.bi-drawer,
+.bi-detail {
+  font: 14px/1.55 var(--ds-font);
+  overflow-wrap: anywhere;
+  color: var(--ds-ink);
+}
+:is(.bi-view, .bi-drawer, .bi-detail, .bi-filters, .bi-line) button,
+.bi-detail summary {
+  cursor: pointer;
+}
+.bi-banner,
+.bi-banner h2,
+.bi-totals,
+.bi-toolbar,
+.bi-filters,
+.bi-filters span,
+.bi-filters button,
+.bi-who,
+.bi-open,
+.bi-rank,
+.bi-pair,
+.bi-note,
+.bi-modes,
+.bi-decision div,
+.bi-decision span,
+.bi-detail > small,
+.bi-detail h3 {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.bi-banner {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  padding: 24px 28px;
+  background: var(--ds-banner);
+  border-radius: 18px;
+  margin: 19px 0;
+  box-shadow: var(--ds-depth);
+  color: white;
+}
+.bi-view .bi-banner h2 {
+  color: white;
+  font-size: 21px;
+}
+.bi-banner p {
+  margin-top: 8px;
+  color: #e1dcff;
+  font-size: 13px;
+}
+.bi-totals {
+  gap: 0;
+}
+.bi-totals span {
+  padding-inline: clamp(14px, 2.4cqw, 30px);
+  border-left: 1px solid #ffffff45;
+  color: #e6e3ff;
+  text-align: center;
+  font-size: 13px;
+}
+.bi-totals b {
+  display: block;
+  color: white;
+  font-size: 26px;
+  line-height: 1.35;
+}
+.bi-totals span:first-child {
+  border: none;
+}
+.bi-panel {
+  border-radius: 18px;
+  background: white;
+  border: 1px solid #e5e6f0;
+  overflow: hidden;
+  box-shadow: var(--ds-depth);
+}
+.bi-toolbar {
+  gap: 12px;
+  padding: 19px 22px 14px;
+  flex-wrap: wrap;
+}
+.bi-toolbar label {
+  position: relative;
+  flex: 1;
+  min-width: 180px;
+}
+.bi-toolbar label svg {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  color: #7e8098;
+}
+.bi-toolbar label input[type="search"],
+.bi-toolbar select {
+  height: 42px;
+  padding: 9px 12px;
+  min-width: 0;
+}
+.bi-toolbar select {
+  width: 162px;
+}
+.bi-toolbar label input[type="search"] {
+  width: 100%;
+  padding-left: 36px;
+}
+.bi-filters {
+  padding: 0 22px 17px;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+.wy-panel .bi-filters {
+  padding-block: 13px;
+  border-bottom: 1px solid #eeeef5;
+}
+.bi-filters span,
+.bi-filters button {
+  font-size: 12px;
+  color: #606581;
+  gap: 5px;
+}
+.bi-filters span {
+  margin-right: 5px;
+}
+.bi-filters button,
+.bi-modes button {
+  background: #f5f5fa;
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-weight: 500;
+}
+.bi-filters button[aria-pressed="true"],
+.bi-modes button[aria-pressed="true"],
+.bi-filters button:hover {
+  color: #563bd0;
+  background: #eeeaff;
+  box-shadow: inset 0 0 0 1px #beb0ff;
+}
+.bi-line {
+  display: grid;
+  grid-template-columns: minmax(0, 2.25fr) 1.36fr 1.28fr 1fr 1.08fr 71px;
+  gap: 13px;
+  align-items: center;
+  border-top: 1px solid #ecedf5;
+  padding: 14px 22px;
+  font-size: 13px;
+  color: #393c56;
+  font-variant-numeric: tabular-nums;
+}
+.bi-head {
+  background: #f8f8fc;
+  padding-block: 11px;
+  font-size: 13px;
+  color: #6a6c86;
+  font-weight: 600;
+}
+.bi-line:not(.bi-head):is(:hover, :has(input:checked)) {
+  background: #faf9ff;
+}
+.bi-who {
+  min-width: 0;
+  gap: 11px;
+}
+.bi-who button {
+  text-align: left;
+  min-width: 0;
+}
+.bi-who button:hover b,
+.bi-open {
+  color: #6143d1;
+}
+.bi-who b {
+  font-size: 14px;
+  color: #222441;
+}
+.bi-icon {
+  width: 39px;
+  height: 39px;
+  display: grid;
+  place-items: center;
+  flex: none;
+  border-radius: 11px;
+  background: #ffe9dd;
+  color: #ad5529;
+  font-weight: 600;
+}
+.bi-icon.toneA {
+  background: #efeaff;
+  color: #6044c4;
+}
+.bi-icon.toneB {
+  background: #dbf5f1;
+  color: #087765;
+}
+.bi-line small,
+.bi-pair small {
+  display: block;
+  color: #72768e;
+  font-size: 12px;
+  font-weight: 400;
+  margin-top: 2px;
+}
+.bi-open {
+  font-size: 13px;
+  gap: 2px;
+  justify-content: end;
+  white-space: nowrap;
+}
+.bi-unknown {
+  grid-column: 2/5;
+  color: #747691;
+  font-size: 13px;
+}
+.bi-rank {
+  font-weight: 600;
+  font-size: 12px;
+  justify-content: center;
+  justify-self: start;
+  background: #f1f2f7;
+  color: #696d86;
+  border-radius: 7px;
+  padding: 5px 9px;
+  gap: 6px;
+}
+.bi-rank[data-rank="优先跟进"] {
+  background: #def7ed;
+  color: #087055;
+}
+.bi-rank[data-rank="建议跟进"] {
+  background: #e9f1ff;
+  color: #345fb6;
+}
+.bi-rank strong {
+  border-left: 1px solid #25255523;
+  padding-left: 6px;
+}
+.bi-note {
+  justify-content: center;
+  margin: 14px 0;
+  font-size: 12px;
+  color: #6b6f89;
+}
+.bi-note svg {
+  flex: none;
+}
+.bi-drawer[data-slot="sheet-content"] {
+  width: min(100vw, 505px);
+  max-width: 100%;
+  z-index: 66;
+  overflow-y: auto;
+  padding: calc(26px + env(safe-area-inset-top)) 23px
+    calc(28px + env(safe-area-inset-bottom));
+  gap: 12px;
+}
+.bi-drawer > *,
+.wy-drawer:has(.bi-detail) > * {
+  flex: none;
+}
+.bi-modes button {
+  font-size: 13px;
+  padding: 7px 14px;
+}
+.bi-decision {
+  background: linear-gradient(115deg, #29264d, #514199);
+  border-radius: 15px;
+  color: white;
+  padding: 15px 18px;
+}
+.bi-decision div,
+.bi-pair,
+.bi-detail h3 {
+  justify-content: space-between;
+}
+.bi-decision span {
+  font-weight: 600;
+  font-size: 17px;
+}
+.bi-decision b {
+  font-size: 23px;
+  line-height: 1.35;
+}
+.bi-decision p,
+.bi-decision small {
+  color: #ede8ff;
+  font-size: 13px;
+  margin-top: 5px;
+}
+.bi-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 7px;
+  margin: 12px 0 20px;
+}
+.bi-metrics span {
+  padding: 11px;
+  background: #f7f7fc;
+  border-radius: 10px;
+  color: #63677e;
+  font-size: 12px;
+}
+.bi-metrics b {
+  display: block;
+  font-size: 18px;
+  color: #252541;
+  line-height: 1.7;
+}
+.bi-detail h3 {
+  font-size: 14px;
+  font-weight: 600;
+  margin: 18px 0 6px;
+}
+.bi-detail h3 small,
+.bi-detail > small {
+  font-size: 12px;
+  color: #73738b;
+  font-weight: 400;
+}
+.bi-plot {
+  display: flex;
+  gap: 4px;
+  justify-content: space-between;
+  background: #fafaff;
+  padding: 9px 7px 6px;
+  border: 1px solid #eeedf8;
+  border-radius: 11px;
+}
+.bi-plot div {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  color: #6553b1;
+  font-size: 11px;
+  gap: 4px;
+}
+.bi-plot i {
+  background: linear-gradient(#7052ed, #b1a3ff);
+  border-radius: 4px 4px 1px 1px;
+  width: 62%;
+}
+.bi-plot small {
+  font-size: 10px;
+  color: #666d85;
+  white-space: nowrap;
+}
+.bi-pair {
+  font-size: 13px;
+  border-bottom: 1px solid #eeedf8;
+  padding: 9px 0;
+}
+.bi-pair b {
+  font-weight: 600;
+  flex: none;
+  color: #433c73;
+}
+.bi-detail details {
+  margin: 11px 0;
+  font-size: 13px;
+}
+.bi-detail summary {
+  background: #f6f6fc;
+  border-radius: 10px;
+  font-weight: 600;
+  color: #403c75;
+  padding: 10px;
+}
+.bi-detail details p,
+.bi-detail details .bi-modes {
+  margin-block: 10px;
+  color: #696b82;
+}
+.bi-pending {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 32px 12px;
+  color: #646580;
+  background: #fafaff;
+  text-align: center;
+  border-radius: 12px;
+}
+.bi-pending h3 {
+  font-size: 17px;
+  color: #262645;
+}
+@container (max-width:965px) {
+  .bi-line {
+    gap: 8px;
+    padding: 12px;
+    grid-template-columns: minmax(0, 2.2fr) 1.35fr 1fr 1fr 1fr 25px;
+  }
+  .bi-who {
+    gap: 6px;
+  }
+  .bi-rank {
+    flex-wrap: wrap;
+    padding: 4px 6px;
+  }
+  .bi-open {
+    font-size: 0;
+  }
+  .bi-open svg {
+    width: 18px;
+    height: 18px;
+  }
+  .bi-icon {
+    width: 33px;
+    height: 33px;
+  }
+  .bi-view .ds-page-heading {
+    flex-wrap: wrap;
+  }
+  .bi-banner {
+    padding: 20px;
+  }
+}
+@container (max-width:735px) {
+  .bi-line {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 8px;
+    padding: 14px;
+  }
+  .bi-who {
+    grid-area: 1/1/2/2;
+    gap: 8px;
+  }
+  .bi-rank {
+    grid-area: 1/2/2/3;
+    justify-self: end;
+  }
+  .bi-products,
+  .bi-unknown {
+    grid-area: 2/1/3/3;
+  }
+  .bi-products small {
+    display: inline;
+    margin-left: 8px;
+  }
+  .bi-count {
+    grid-area: 3/1/4/2;
+  }
+  .bi-date {
+    grid-area: 4/1/5/2;
+  }
+  .bi-date:before {
+    content: "最近进口 ";
+  }
+  .bi-date small {
+    display: inline;
+    margin-left: 6px;
+  }
+  .bi-open {
+    font-size: 13px;
+    grid-area: 3/2/5/3;
+    min-height: 36px;
+  }
+  .bi-line:has(.bi-unknown) .bi-open {
+    grid-area: 3/2/4/3;
+  }
+  .bi-who small {
+    font-size: 11px;
+  }
+  .bi-icon {
+    display: none;
+  }
+  .bi-head {
+    display: none;
+  }
+  .bi-filters {
+    padding: 0 13px 11px;
+    gap: 6px;
+  }
+  .bi-filters button {
+    padding: 6px 8px;
+  }
+  .bi-filters span {
+    display: none;
+  }
+  .bi-totals {
+    width: 100%;
+    justify-content: space-between;
+    margin-top: 8px;
+  }
+  .bi-totals span {
+    flex: auto;
+    padding: 0 5px;
+    font-size: 11px;
+  }
+  .bi-totals b {
+    font-size: 20px;
+  }
+  .bi-banner {
+    padding: 15px;
+    margin: 12px 0;
+  }
+  .bi-toolbar {
+    gap: 8px;
+    padding: 14px;
+  }
+  .bi-toolbar label {
+    flex: 1 0 100%;
+  }
+  .bi-toolbar select {
+    flex: 1;
+    font-size: 14px;
+  }
+  .bi-note {
+    align-items: start;
+  }
+  .bi-view .ds-page-heading [role="tablist"] {
+    order: 3;
+    flex: 1 0 100%;
+  }
+}
+@media (max-width: 500px) {
+  .bi-drawer[data-slot="sheet-content"],
+  .wy-drawer[data-slot="sheet-content"]:has(.bi-detail) {
+    padding-inline: 16px;
+  }
+  .bi-metrics span {
+    padding: 8px;
+    font-size: 11px;
+  }
+  .bi-metrics b {
+    font-size: 16px;
+  }
+  .bi-plot {
+    gap: 1px;
+    padding-inline: 3px;
+  }
+  .bi-plot small {
+    font-size: 9px;
+  }
+  .wy-drawer .wy-tabs:has(+ .bi-detail) {
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .wy-drawer .wy-tabs button {
+    font-size: 12px;
+  }
+}
+body:has(.romiku-ds)
+  .romiku-ds
+  .ds-page
+  :is(.bi-toolbar, .wy-filter)
+  label
+  input[type="search"] {
+  padding-left: 37px;
+}
+@container (max-width:735px) {
+  .bi-date small {
+    display: none;
+  }
+  .bi-toolbar select {
+    padding-inline: 9px;
+  }
+  .bi-line .bi-open {
+    min-height: 30px;
+  }
+  .bi-filters {
+    gap: 6px;
+    overflow-x: auto;
+    flex-wrap: nowrap;
+    scrollbar-width: thin;
+  }
+  .bi-filters button {
+    flex-shrink: 0;
+    min-height: 34px;
+  }
+  .bi-filters span {
+    display: flex;
+    white-space: nowrap;
+  }
+  .bi-filters:has([aria-pressed="true"]) {
+    flex-wrap: wrap;
+  }
+  .bi-filters:has([aria-pressed="true"]) span {
+    display: none;
+  }
+}
+@container (max-width:345px) {
+  .bi-plot small {
+    font-size: 8px;
+  }
+  .bi-who button small {
+    line-height: 1.4;
+  }
+}

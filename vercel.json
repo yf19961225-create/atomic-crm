@@ -4,6 +4,7 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "functions": {
+    "api/wyd-archive.ts": { "maxDuration": 120 },
     "api/website-inquiries.ts": {
       "maxDuration": 30
     },

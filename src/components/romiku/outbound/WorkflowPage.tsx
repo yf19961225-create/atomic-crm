@@ -13,7 +13,8 @@ import { usePageSelection } from "../shared/usePageSelection";
 import { useModuleSearch, useRetainedRows } from "../search/useBusinessSearch";
 import { SearchInput } from "../search/SearchInput";
 import { RecordDelete } from "../shared/RecordDelete";
-import { useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
+
 import { Link, useSearchParams } from "react-router";
 import {
   useDataProvider,
@@ -70,6 +71,7 @@ export type WorkflowConfig = {
   kind: WorkflowKind;
   title: string;
   createLabel?: string;
+  renderCreate?: () => React.ReactNode;
   statuses: string[];
   fields: Field[];
   renderSummary?: (record: RaRecord) => React.ReactNode;
@@ -100,7 +102,10 @@ function FollowupCells({
   );
   if (!data)
     return (
-      <td colSpan={kind === "inquiry" ? 1 : 4} className="p-3 text-xs">
+      <td
+        colSpan={kind === "inquiry" ? 1 : prospecting ? 2 : 4}
+        className="p-3 text-xs"
+      >
         {error ? "无法加载跟进数据" : "正在加载…"}
       </td>
     );
@@ -115,6 +120,38 @@ function FollowupCells({
         />
       </td>
     );
+  if (prospecting) {
+    const stamp = (date?: string | null) =>
+      date ? (
+        <time className="whitespace-nowrap">
+          {new Date(date).toLocaleDateString("zh-CN")}
+          <br />
+          {new Date(date).toLocaleTimeString("zh-CN", {
+            hour: "2-digit",
+            minute: "2-digit",
+            hour12: false,
+          })}
+        </time>
+      ) : (
+        "—"
+      );
+    return (
+      <>
+        <td className="p-3">
+          {stamp(state.last_contact_at)}
+          <small className="block text-muted-foreground">
+            共 {state.follow_up_count} 次
+          </small>
+        </td>
+        <td className="p-3">
+          {stamp(state.next_follow_up_at)}
+          {state.overdue && (
+            <small className="block text-red-600">已逾期</small>
+          )}
+        </td>
+      </>
+    );
+  }
   return (
     <>
       <td className="p-3">{formatDate(state.last_contact_at)}</td>
@@ -163,6 +200,13 @@ function ContactCell({
     </td>
   );
 }
+const TradeDetail = lazy(() => import("./intel/LinkedTrade"));
+const TradeSummary = lazy(() =>
+  import("./intel/LinkedTrade").then((m) => ({ default: m.Summary })),
+);
+const prospecting =
+  import.meta.env.VITE_DEPLOYMENT_ENV === "production" ||
+  import.meta.env.VITE_DEPLOYMENT_ENV === "preview";
 export function WorkflowPage({
   config,
   viewSelector,
@@ -175,7 +219,9 @@ export function WorkflowPage({
   const list = useListParams(
     config.kind === "inquiry"
       ? { field: "submitted_at", order: "DESC" }
-      : { field: "name", order: "ASC" },
+      : prospecting && config.kind === "outbound"
+        ? { field: "created_at", order: "DESC" }
+        : { field: "name", order: "ASC" },
   );
   const { page, status, setPage } = list;
   const committedSearch = list.search;
@@ -271,9 +317,10 @@ export function WorkflowPage({
     queryKey: ["romiku-owners"],
     queryFn: () => readRelated(provider, "sales", {}),
   });
-  const open = (id: string | null) => {
+  const open = (id: string | null, trade = false) => {
     const next = new URLSearchParams(params);
     next.delete("customerTab");
+    if (trade) next.set("customerTab", "采购情报");
     if (id) next.set("record", id);
     else next.delete("record");
     setParams(next);
@@ -293,7 +340,9 @@ export function WorkflowPage({
         {config.kind === "inquiry"
           ? "每条网站提交均独立保存，原始信息只读。"
           : config.kind === "outbound"
-            ? "外贸开发记录与正式客户档案相互独立。"
+            ? prospecting
+              ? "手动新建或确认加入的公司会同步到跟进看板。报价和 PI 不会自动生成正式客户。"
+              : "外贸开发记录与正式客户档案相互独立。"
             : "实际业务建立后，请手动创建客户档案。"}{" "}
         状态变更需手动操作。
       </p>
@@ -348,6 +397,11 @@ export function WorkflowPage({
         )}
         <SearchInput
           label="搜索"
+          placeholder={
+            prospecting && config.kind === "outbound"
+              ? "搜索公司、联系人、产品或备注"
+              : undefined
+          }
           value={searchInput}
           onChange={setSearchInput}
           autoSubmitMs={config.kind === "inquiry" ? 500 : undefined}
@@ -408,7 +462,7 @@ export function WorkflowPage({
       )}
       <div className="ds-table-scroll overflow-x-auto rounded-md border">
         <table
-          className={`w-full text-left text-sm ${config.kind === "inquiry" ? "table-fixed" : ""}`}
+          className={`w-full text-left text-sm ${prospecting && config.kind === "outbound" ? "follow-library" : ""} ${config.kind === "inquiry" ? "table-fixed" : ""}`}
         >
           {config.kind === "inquiry" && (
             <colgroup>
@@ -446,7 +500,9 @@ export function WorkflowPage({
                 ))}
               {config.kind !== "inquiry" &&
                 [
-                  "公司",
+                  prospecting && config.kind === "outbound"
+                    ? "公司 / 采购情报"
+                    : "公司",
                   "国家／地区",
                   "主要联系人",
                   ...(config.kind === "outbound"
@@ -455,7 +511,9 @@ export function WorkflowPage({
                   "状态",
                   "负责人",
                   ...(config.kind === "outbound"
-                    ? ["最近联系", "下次跟进", "跟进次数", "到期状态"]
+                    ? prospecting
+                      ? ["最近联系", "下次跟进"]
+                      : ["最近联系", "下次跟进", "跟进次数", "到期状态"]
                     : []),
                 ].map((title) => (
                   <th className="whitespace-nowrap p-3 font-medium" key={title}>
@@ -636,6 +694,23 @@ export function WorkflowPage({
                           record.name
                         )}
                       </button>
+                      {prospecting &&
+                      config.kind === "outbound" &&
+                      record.business_intelligence?.preview_follow_v1 ? (
+                        <Suspense fallback={null}>
+                          <TradeSummary
+                            record={record}
+                            open={() => open(String(record.id), true)}
+                          />
+                        </Suspense>
+                      ) : (
+                        prospecting &&
+                        config.kind === "outbound" && (
+                          <small className="text-muted-foreground text-xs">
+                            尚未关联进口记录
+                          </small>
+                        )
+                      )}
                       {config.kind === "outbound" && record.website && (
                         <a
                           href={normalizeUrl(record.website) ?? undefined}
@@ -690,11 +765,15 @@ export function WorkflowPage({
                   )}
                   {config.kind === "outbound" && (
                     <>
-                      <td className="p-3">{record.brand_name}</td>
+                      <td className="p-3">
+                        {record.brand_name || (prospecting ? "—" : "")}
+                      </td>
                       <td className="p-3">
                         {record.purchasing_categories?.join(", ")}
                       </td>
-                      <td className="p-3">{record.grade}</td>
+                      <td className="p-3">
+                        {record.grade || (prospecting ? "—" : "")}
+                      </td>
                     </>
                   )}
                   <td className="p-3">
@@ -847,6 +926,7 @@ function WorkflowDrawer({
     { id },
     { enabled: id !== "new" },
   );
+  if (id === "new" && config.renderCreate) return config.renderCreate();
   if (id === "new")
     return config.createLabel ? (
       <RecordEditor
@@ -943,7 +1023,15 @@ function RecordEditor({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [failed, setFailed] = useState(false);
-  const [activeTab, setActiveTab] = useState("档案");
+  const [tabParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(
+    prospecting &&
+      config.kind === "outbound" &&
+      record &&
+      tabParams.get("customerTab") === "采购情报"
+      ? "采购情报"
+      : "档案",
+  );
   const editingRecord =
     activeTab === "档案" ||
     config.extraTabs?.some((tab) => tab.title === activeTab && tab.fields);
@@ -1004,6 +1092,9 @@ function RecordEditor({
       )}
       <TabsList className="h-auto flex-wrap justify-start">
         <TabsTrigger value="档案">档案</TabsTrigger>
+        {prospecting && record && config.kind === "outbound" && (
+          <TabsTrigger value="采购情报">采购情报</TabsTrigger>
+        )}
         {config.extraTabs?.map((tab) => (
           <TabsTrigger key={tab.title} value={tab.title}>
             {tab.title}
@@ -1016,6 +1107,13 @@ function RecordEditor({
           <TabsTrigger value="跟进">跟进</TabsTrigger>
         )}
       </TabsList>
+      {prospecting && record && config.kind === "outbound" && (
+        <TabsContent value="采购情报">
+          <Suspense fallback={<p>正在读取采购情报…</p>}>
+            <TradeDetail record={record} />
+          </Suspense>
+        </TabsContent>
+      )}
       <form onSubmit={submit} className="space-y-4" hidden={!editingRecord}>
         <TabsContent value="档案" className="space-y-4">
           {record && config.renderSummary?.(record)}

@@ -1,4 +1,6 @@
-import { List, Columns3 } from "lucide-react";
+import "./previewTabs.css";
+import { lazy, Suspense } from "react";
+import { List, Columns3, Sparkles, Ship } from "lucide-react";
 import { useSearchParams } from "react-router";
 import { Button } from "@/components/ui/button";
 import { OutboundBoard } from "./OutboundBoard.tsx";
@@ -6,6 +8,14 @@ import { WorkflowPage, type WorkflowConfig } from "./WorkflowPage";
 import { ownerField } from "./WorkflowFields";
 import { RelatedRecords } from "./RelatedRecords";
 import { outboundStatuses } from "./workflow";
+
+const WydPreview =
+  import.meta.env.VITE_DEPLOYMENT_ENV === "production" ||
+  import.meta.env.VITE_DEPLOYMENT_ENV === "preview"
+    ? lazy(() => import("./intel/LiveProspects"))
+    : null;
+
+const CustomsPreview = WydPreview;
 
 const config: WorkflowConfig = {
   kind: "outbound",
@@ -109,38 +119,85 @@ const config: WorkflowConfig = {
 export function OutboundPage() {
   const [params, setParams] = useSearchParams();
   const board = params.get("view") === "board";
-  const toggle = (next: boolean) =>
+  const ai = Boolean(
+    WydPreview && params.get("view") === "ai" && !params.has("record"),
+  );
+  const customs = Boolean(
+    CustomsPreview && params.get("view") === "customs" && !params.has("record"),
+  );
+  const toggle = (next: "board" | "ai" | "customs" | null) =>
     setParams(
       (current) => {
         const copy = new URLSearchParams(current);
-        if (next) copy.set("view", "board");
+        if (CustomsPreview) copy.delete("intel");
+        if (next) copy.set("view", next);
         else copy.delete("view");
         return copy;
       },
       { replace: true },
     );
   const switcher = (
-    <div role="tablist" aria-label="外贸开发视图" className="flex gap-2">
+    <div
+      role="tablist"
+      aria-label="外贸开发视图"
+      className={
+        CustomsPreview
+          ? "flex flex-wrap gap-2 outbound-preview-tabs"
+          : "flex flex-wrap gap-2"
+      }
+    >
+      {WydPreview && (
+        <Button
+          role="tab"
+          aria-selected={ai}
+          variant={ai ? "default" : "outline"}
+          onClick={() => toggle("ai")}
+        >
+          <Sparkles aria-hidden /> AI 找客户
+        </Button>
+      )}
+      {CustomsPreview && (
+        <Button
+          role="tab"
+          aria-selected={customs}
+          variant={customs ? "default" : "outline"}
+          onClick={() => toggle("customs")}
+        >
+          <Ship aria-hidden /> 海关数据
+        </Button>
+      )}
       <Button
         role="tab"
-        aria-selected={!board}
-        variant={board ? "outline" : "default"}
-        onClick={() => toggle(false)}
+        aria-selected={!board && !ai && !customs}
+        variant={board || ai || customs ? "outline" : "default"}
+        onClick={() => toggle(null)}
       >
         <List aria-hidden />
-        列表
+        {WydPreview ? "开发客户库" : "列表"}
       </Button>
       <Button
         role="tab"
         aria-selected={board}
         variant={board ? "default" : "outline"}
-        onClick={() => toggle(true)}
+        onClick={() => toggle("board")}
       >
         <Columns3 aria-hidden />
-        看板
+        {WydPreview ? "跟进看板" : "看板"}
       </Button>
     </div>
   );
+  if (CustomsPreview && customs)
+    return (
+      <Suspense fallback={<p role="status">正在打开海关数据…</p>}>
+        <CustomsPreview key="customs" customs switcher={switcher} />
+      </Suspense>
+    );
+  if (WydPreview && ai)
+    return (
+      <Suspense fallback={<p role="status">正在打开开发任务…</p>}>
+        <WydPreview switcher={switcher} />
+      </Suspense>
+    );
   if (!board) return <WorkflowPage config={config} viewSelector={switcher} />;
   return (
     <section className="ds-page space-y-4">

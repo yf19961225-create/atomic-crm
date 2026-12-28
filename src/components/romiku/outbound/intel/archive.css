@@ -1,0 +1,276 @@
+.wa-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  max-width: 100%;
+}
+.wa-controls :is(input, select) {
+  background: #fafaff;
+  border: 1px solid #dadbed;
+  border-radius: 10px;
+  color: #323455;
+  min-width: 0;
+  max-width: 100%;
+}
+.wa-row {
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(0, 1.2fr) 1fr 0.85fr 110px;
+  gap: 18px;
+  align-items: center;
+  padding: 17px 22px;
+  border-top: 1px solid #ececf5;
+}
+.wa-head {
+  background: #f7f7fc;
+  font-size: 13px;
+  color: #64677e;
+  font-weight: 600;
+}
+.wa-row:hover,
+.wa-row[data-chosen="true"] {
+  background: #f8f7ff;
+}
+.wa-row small {
+  color: #737790;
+  margin-top: 4px;
+  font-size: 12px;
+}
+.wa-actions {
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+}
+.wa-actions a {
+  color: #117360;
+  font-weight: 600;
+}
+.wy-page .wy-tabs {
+  flex-wrap: wrap;
+}
+@container (max-width:860px) {
+  .wa-row {
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+    padding: 16px;
+  }
+  .wa-head {
+    display: none;
+  }
+  .wa-row .wy-name,
+  .wa-actions {
+    grid-column: 1/-1;
+  }
+  .wa-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .wa-row > div:nth-child(4):before {
+    content: "最近申报　";
+    color: #74758c;
+  }
+  .wa-row > div:nth-child(4) {
+    grid-column: 1/-1;
+    font-size: 12px;
+  }
+  .wy-page .wy-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    row-gap: 14px;
+  }
+  .wy-page .wy-stats span {
+    border: 0;
+    padding: 0;
+  }
+  .wy-page .wy-tabs {
+    gap: 7px;
+  }
+  .wy-page .wy-tabs button[aria-pressed="true"]:after {
+    bottom: 0;
+  }
+  .wy-page .wy-selectbar {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+}
+@media (max-width: 660px) {
+  .wy-filter.wa-controls {
+    display: flex;
+    flex-wrap: wrap;
+  }
+  .wa-controls label,
+  .wy-filter.wa-controls input[type="search"] {
+    width: 100%;
+  }
+  .wy-filter.wa-controls select {
+    flex: 1 1 90px;
+    width: auto;
+    font-size: 12px;
+    padding: 6px;
+  }
+}
+.wa-row .wy-name {
+  grid-area: auto;
+  padding-right: 0;
+}
+.wa-row .wa-actions .wy-link {
+  position: static;
+  font-size: 13px;
+  padding: 4px 0;
+  justify-self: start;
+}
+.wa-controls input[type="search"] {
+  padding-left: 34px !important;
+}
+.wa-controls svg {
+  pointer-events: none;
+}
+.wa-dialog[data-slot="dialog-content"] {
+  z-index: 90;
+}
+body:has(.wa-dialog) [data-slot="dialog-overlay"] {
+  z-index: 89;
+}
+@container (max-width:860px) {
+  .wa-row .wy-name {
+    grid-column: 1/-1;
+    grid-row: 1;
+  }
+  .wa-row .wa-actions {
+    grid-row: auto;
+  }
+  .wa-row button,
+  .wa-row input {
+    scroll-margin-block: 110px;
+  }
+  .wy-filter.wa-controls label {
+    flex: 1 0 100%;
+  }
+  .wy-filter.wa-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .wy-filter.wa-controls label {
+    grid-column: 1/-1;
+  }
+  .wy-filter.wa-controls select {
+    width: 100%;
+  }
+}
+@media (max-width: 660px) {
+  .wy-filter.wa-controls label {
+    flex: 1 0 100%;
+  }
+  .wy-filter.wa-controls {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+  }
+  .wy-filter.wa-controls label {
+    grid-column: 1/-1;
+  }
+  .wy-filter.wa-controls select {
+    width: 100%;
+  }
+}
+@media (max-width: 767px) {
+  .wy-page:has(.wa-controls) {
+    padding-bottom: calc(114px + env(safe-area-inset-bottom));
+  }
+  .wa-controls select {
+    white-space: nowrap !important;
+    padding-right: 20px !important;
+    font-size: 12px !important;
+  }
+}
+
+.wy-page[data-channel="customs"] .wy-hero {
+  background:
+    radial-gradient(ellipse at 75% 65%, #14788d 0%, transparent 52%),
+    linear-gradient(116deg, #142742, #1c4864 64%, #133650);
+}
+.wy-page[data-channel="customs"] .wy-hero::before {
+  filter: hue-rotate(-38deg);
+}
+.wa-match {
+  display: inline-block;
+  border-radius: 6px;
+  padding: 2px 7px;
+  margin-top: 5px;
+  color: #08695e;
+  background: #dff7f1;
+  font-weight: 500;
+  font-size: 11px;
+  line-height: 16px;
+}
+.wy-page[data-channel="customs"] .wa-match {
+  color: #5941bd;
+  background: #f0ecff;
+}
+.wy-filter.wa-controls select {
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+@media (min-width: 768px) {
+  .wy-filter.wa-controls select[aria-label="证据筛选"] {
+    width: 148px;
+    max-width: 100%;
+  }
+  .wy-filter.wa-controls input[type="search"] {
+    width: 222px;
+    max-width: 100%;
+  }
+}
+@container (max-width: 860px) {
+  .wy-filter.wa-controls {
+    grid-template-columns: 1fr 1fr 1.23fr;
+  }
+  .wy-filter.wa-controls input[type="search"] {
+    width: 100%;
+  }
+}
+@container (max-width: 335px) {
+  .wy-filter.wa-controls,
+  .wy-page .wy-tabs {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .wy-filter.wa-controls select:last-child {
+    grid-column: 1/-1;
+  }
+  .wy-page .wy-tabs button {
+    justify-content: center;
+  }
+  .wy-page .wy-selectbar label {
+    font-size: 11px;
+    gap: 3px;
+  }
+}
+.wa-field {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+  background: #fafaff;
+  border: 1px solid #dadbed;
+  border-radius: 10px;
+  padding: 10px;
+  font-size: 16px;
+}
+.wa-field:focus-visible {
+  outline: 2px solid #7762ef;
+}
+.wa-row > div.wa-period:nth-child(4)::before {
+  content: "";
+}
+
+/* The budget dialog sits above the company review dialog. */
+body:has(.wa-dialog) [data-slot="dialog-overlay"]:has(+ .apollo-budget) {
+  z-index: 91;
+  background: rgb(18 17 54 / 42%);
+  backdrop-filter: blur(4px);
+}
+.wa-dialog.apollo-budget[data-slot="dialog-content"] {
+  z-index: 92;
+  overscroll-behavior: contain;
+}

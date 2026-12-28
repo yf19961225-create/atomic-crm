@@ -1,3 +1,7 @@
+import { lazy, Suspense } from "react";
+const TradeSummary = lazy(() =>
+  import("./intel/LinkedTrade").then((m) => ({ default: m.Summary })),
+);
 import { Link } from "react-router";
 import { useDataProvider, type RaRecord } from "ra-core";
 import { useQuery } from "@tanstack/react-query";
@@ -61,6 +65,13 @@ function Card({
         {` · 跟进 ${Number(record.follow_up_count) || 0} 次`}
         {last && ` · 最近 ${shortDay(last, today)}`}
       </p>
+      {(import.meta.env.VITE_DEPLOYMENT_ENV === "production" ||
+        import.meta.env.VITE_DEPLOYMENT_ENV === "preview") &&
+        record.business_intelligence?.preview_follow_v1 && (
+          <Suspense fallback={null}>
+            <TradeSummary record={record} />
+          </Suspense>
+        )}
       <div className="flex flex-wrap items-center gap-2">
         <InlineStatusSelect
           resource="romiku_outbound_companies"

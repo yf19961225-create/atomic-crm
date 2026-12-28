@@ -279,68 +279,92 @@ describe("independent ROMIKU workflows", () => {
     ).toEqual([]);
   });
 
-  it("creates a customer and shows existing source history read-only", async () => {
-    const { screen, provider } = await setup("/formal-customers");
-    await screen.getByRole("button", { name: "新建正式客户" }).click();
-    await screen
-      .getByLabelText("客户名称", { exact: true })
-      .fill("Actual customer");
-    await screen
-      .getByLabelText("来源外贸开发公司", { exact: true })
-      .selectOptions("out-1");
-    await screen.getByRole("button", { name: "保存记录" }).click();
-    await expect
-      .poll(
-        async () =>
-          (await provider.getList("romiku_formal_customers", list)).data.length,
-      )
-      .toBe(1);
-    const customer = (await provider.getList("romiku_formal_customers", list))
-      .data[0];
-    expect(customer.source_outbound_company_id).toBe("out-1");
-    expect(
-      (await provider.getOne("romiku_outbound_companies", { id: "out-1" }))
-        .data,
-    ).toEqual(seed().romiku_outbound_companies[0]);
-    await screen.getByRole("tab", { name: "客户资料", exact: true }).click();
-    await screen.getByRole("tab", { name: "联系人" }).click();
-    for (const name of ["Accounts", "Receiving"]) {
-      await screen.getByLabelText("联系人姓名", { exact: true }).fill(name);
-      await screen
-        .getByRole("button", { name: "新增联系人", exact: true })
-        .click();
+  const preview = import.meta.env.VITE_DEPLOYMENT_ENV === "preview";
+  it.runIf(preview)(
+    "guides new customer links to order archiving or prospecting without creating a customer",
+    async () => {
+      const { screen, provider } = await setup("/formal-customers?record=new");
       await expect
-        .element(screen.getByRole("button", { name: `编辑${name}` }))
+        .element(screen.getByRole("link", { name: "选择订单" }))
+        .toHaveAttribute("href", "/orders");
+      await expect
+        .element(screen.getByRole("link", { name: "新建外贸开发公司" }))
+        .toHaveAttribute("href", "/outbound-development?record=new");
+      await expect
+        .element(screen.getByRole("button", { name: "保存记录" }))
+        .not.toBeInTheDocument();
+      expect(
+        (await provider.getList("romiku_formal_customers", list)).data,
+      ).toEqual([]);
+    },
+  );
+  it.skipIf(preview)(
+    "creates a customer and shows existing source history read-only",
+    async () => {
+      const { screen, provider } = await setup("/formal-customers");
+      await screen.getByRole("button", { name: "新建正式客户" }).click();
+      await screen
+        .getByLabelText("客户名称", { exact: true })
+        .fill("Actual customer");
+      await screen
+        .getByLabelText("来源外贸开发公司", { exact: true })
+        .selectOptions("out-1");
+      await screen.getByRole("button", { name: "保存记录" }).click();
+      await expect
+        .poll(
+          async () =>
+            (await provider.getList("romiku_formal_customers", list)).data
+              .length,
+        )
+        .toBe(1);
+      const customer = (await provider.getList("romiku_formal_customers", list))
+        .data[0];
+      expect(customer.source_outbound_company_id).toBe("out-1");
+      expect(
+        (await provider.getOne("romiku_outbound_companies", { id: "out-1" }))
+          .data,
+      ).toEqual(seed().romiku_outbound_companies[0]);
+      await screen.getByRole("tab", { name: "客户资料", exact: true }).click();
+      await screen.getByRole("tab", { name: "联系人" }).click();
+      for (const name of ["Accounts", "Receiving"]) {
+        await screen.getByLabelText("联系人姓名", { exact: true }).fill(name);
+        await screen
+          .getByRole("button", { name: "新增联系人", exact: true })
+          .click();
+        await expect
+          .element(screen.getByRole("button", { name: `编辑${name}` }))
+          .toBeVisible();
+      }
+      expect(
+        (await provider.getList("romiku_customer_contacts", list)).data,
+      ).toHaveLength(2);
+      await provider.update("romiku_website_inquiries", {
+        id: "in-1",
+        previousData: seed().romiku_website_inquiries[0],
+        data: { formal_customer_id: customer.id },
+      });
+      const update = vi.spyOn(provider, "update");
+      await screen.getByRole("tab", { name: "来源历史" }).click();
+      await expect.element(screen.getByText("WI-001 · Ana")).toBeVisible();
+      await expect
+        .element(screen.getByRole("link", { name: "打开来源外贸开发公司" }))
         .toBeVisible();
-    }
-    expect(
-      (await provider.getList("romiku_customer_contacts", list)).data,
-    ).toHaveLength(2);
-    await provider.update("romiku_website_inquiries", {
-      id: "in-1",
-      previousData: seed().romiku_website_inquiries[0],
-      data: { formal_customer_id: customer.id },
-    });
-    const update = vi.spyOn(provider, "update");
-    await screen.getByRole("tab", { name: "来源历史" }).click();
-    await expect.element(screen.getByText("WI-001 · Ana")).toBeVisible();
-    await expect
-      .element(screen.getByRole("link", { name: "打开来源外贸开发公司" }))
-      .toBeVisible();
-    expect(
-      document.querySelector(
-        'a[href*="website-inquiries"],select[aria-label="要关联的网站询盘"]',
-      ),
-    ).toBeNull();
-    expect(document.body.textContent).not.toContain("关联所选询盘");
-    expect(update).not.toHaveBeenCalled();
-    expect(
-      (await provider.getOne("romiku_website_inquiries", { id: "in-1" })).data,
-    ).toEqual({
-      ...seed().romiku_website_inquiries[0],
-      formal_customer_id: customer.id,
-    });
-  });
+      expect(
+        document.querySelector(
+          'a[href*="website-inquiries"],select[aria-label="要关联的网站询盘"]',
+        ),
+      ).toBeNull();
+      expect(document.body.textContent).not.toContain("关联所选询盘");
+      expect(update).not.toHaveBeenCalled();
+      expect(
+        (await provider.getOne("romiku_website_inquiries", { id: "in-1" }))
+          .data,
+      ).toEqual({
+        ...seed().romiku_website_inquiries[0],
+        formal_customer_id: customer.id,
+      });
+    },
+  );
 
   it("saves a typed source URL without submitting unrelated unsaved company edits", async () => {
     const { screen, provider } = await setup(
