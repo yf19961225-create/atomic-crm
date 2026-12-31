@@ -70,6 +70,7 @@ export function DocumentHeaderSummary({
     ...documentFields.filter(
       (field) =>
         (kind === "order" || !field.orderOnly) &&
+        !(kind === "quote" && field.key === "due_at") &&
         !(
           ["quote", "pi", "order"].includes(kind) &&
           field.key === "document_language"

@@ -15,7 +15,10 @@ import {
   finishDocumentCreation,
 } from "../commercial/atomicDocumentSave";
 import { InlineOrderDeliveryDate } from "./InlineOrderDeliveryDate";
-import { documentTitle } from "../commercial/documentIdentity";
+import {
+  documentTitle,
+  documentXlsxFilename,
+} from "../commercial/documentIdentity";
 import { editableSignature } from "../updates/editableSnapshot";
 import { useAppDraft } from "../updates/drafts";
 import { StatusHistoryPanel } from "../shared/StatusHistoryPanel";
@@ -726,7 +729,7 @@ function DocumentEditor({
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        `${model.documentNumber || "ORDER"}.xlsx`,
+        documentXlsxFilename(record, "ORDER"),
       );
     } catch (cause) {
       setFailed(true);
@@ -752,7 +755,7 @@ function DocumentEditor({
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        `${model.document.number || "PI"}.xlsx`,
+        documentXlsxFilename(record, "PI"),
       );
     } catch (cause) {
       setFailed(true);

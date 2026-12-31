@@ -3,7 +3,7 @@ import { render } from "vitest-browser-react";
 import { DocumentHeaderSummary } from "./DocumentHeaderSummary";
 import { commands } from "vitest/browser";
 
-it.each(["quote", "pi", "order"] as const)(
+it.each(["pi", "order"] as const)(
   "%s summary keeps timestamp dates on the selected local calendar day",
   async (kind) => {
     await commands.setTimezone("Asia/Shanghai");
@@ -24,6 +24,36 @@ it.each(["quote", "pi", "order"] as const)(
     await expect
       .element(screen.getByText("2026-10-31", { exact: true }))
       .toBeVisible();
+  },
+);
+
+it.each([true, false])(
+  "omits the payment date from quotes (editable=%s) without clearing stored dates",
+  async (editable) => {
+    const onChange = vi.fn();
+    const values = { due_at: "2026-11-01T00:00:00.000Z" };
+    const screen = await render(
+      <DocumentHeaderSummary
+        kind="quote"
+        editable={editable}
+        values={values}
+        customers={[]}
+        onChange={onChange}
+      />,
+    );
+    await expect
+      .element(screen.getByText("计划收款日期"))
+      .not.toBeInTheDocument();
+    await expect
+      .element(screen.getByLabelText("计划收款日期"))
+      .not.toBeInTheDocument();
+    if (editable) {
+      await screen.getByLabelText("单据名称", { exact: true }).fill("New");
+      expect(onChange).toHaveBeenLastCalledWith({
+        ...values,
+        document_name: "New",
+      });
+    }
   },
 );
 

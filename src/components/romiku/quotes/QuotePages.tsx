@@ -12,7 +12,10 @@ import {
   resolveDocumentSave,
   type DocumentSnapshot,
 } from "../commercial/atomicDocumentSave";
-import { documentTitle } from "../commercial/documentIdentity";
+import {
+  documentTitle,
+  documentXlsxFilename,
+} from "../commercial/documentIdentity";
 import { QuoteInquirySource } from "../inquiries/InquiryQuoteLinks";
 import websiteQuoteTemplateUrl from "@/assets/quote-templates/ROMIKU_报价单_网站询盘来源模板.xlsx?url";
 import { StatusHistoryPanel } from "../shared/StatusHistoryPanel";
@@ -534,7 +537,7 @@ function QuoteEditor({
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        `${model.document.number || "QUOTE"}.xlsx`,
+        documentXlsxFilename(record, "QUOTE"),
       );
     } catch (cause) {
       setFailed(true);

@@ -585,7 +585,7 @@ it.each(["pi", "order"] as const)(
         }),
       )
       .toBeVisible();
-    if (kind === "order") {
+    {
       const { default: ExcelJS } = await import("exceljs");
       let exported: Blob | undefined;
       let filename = "";
@@ -605,9 +605,7 @@ it.each(["pi", "order"] as const)(
         await screen
           .getByRole("button", { name: "导出 XLSX", exact: true })
           .click();
-        await expect
-          .poll(() => filename)
-          .toBe(`${original.document_number}.xlsx`);
+        await expect.poll(() => filename).toBe("QA-RENAMED-20261026.xlsx");
         expect(missingPhoto).toHaveBeenCalledWith(
           expect.stringContaining("第 1 行（A）"),
         );

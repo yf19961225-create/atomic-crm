@@ -942,6 +942,22 @@ it("retains an independent Quote name through save and reopen with stable number
       screen.getByRole("heading", { name: "QA-QUOTE-RENAMED", exact: true }),
     )
     .toBeVisible();
+  let filename = "";
+  const missingPhoto = vi.spyOn(window, "confirm").mockReturnValue(true);
+  const click = vi
+    .spyOn(HTMLAnchorElement.prototype, "click")
+    .mockImplementation(function (this: HTMLAnchorElement) {
+      filename = this.download;
+    });
+  try {
+    await screen
+      .getByRole("button", { name: "导出 XLSX", exact: true })
+      .click();
+    await expect.poll(() => filename).toBe("QA-QUOTE-RENAMED.xlsx");
+  } finally {
+    click.mockRestore();
+    missingPhoto.mockRestore();
+  }
 });
 
 it("tracks name-only drafts and clears them on cancel without touching brand", async () => {
