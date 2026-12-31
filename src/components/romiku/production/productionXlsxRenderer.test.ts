@@ -52,8 +52,8 @@ it.each([1, 5, 20])(
     expect(sheet.getCell("G4").value).toBe(32);
     expect(sheet.getCell("H4").value).toBe(150);
     expect(sheet.getCell(`B${count + 3}`).text).toBe(`SKU-${count}`);
-    expect(sheet.getCell(`F${count + 4}`).value).toBe(5 * count);
-    expect(sheet.getCell(`H${count + 4}`).value).toBe(150 * count);
+    expect(sheet.getCell(`F${count + 4}`).result).toBe(5 * count);
+    expect(sheet.getCell(`H${count + 4}`).result).toBe(150 * count);
     expect(sheet.getCell(`C${count + 5}`).text).toBe("Saved requirement");
     expect(sheet.model.merges).toEqual(
       expect.arrayContaining([
@@ -294,8 +294,8 @@ it.each([1, 5, 20])(
         (a) => a.getElementsByTagName("xdr:col")[0].textContent === "3",
       ),
     ).toBe(true);
-    expect(sheet.getCell(`F${count + 4}`).value).toBe(5 * count);
-    expect(sheet.getCell(`H${count + 4}`).value).toBe(150 * count);
+    expect(sheet.getCell(`F${count + 4}`).result).toBe(5 * count);
+    expect(sheet.getCell(`H${count + 4}`).result).toBe(150 * count);
   },
 );
 

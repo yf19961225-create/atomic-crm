@@ -1,3 +1,5 @@
+import { DocumentExportButtons } from "../orders/DocumentExport";
+import { type ExportFormat } from "../orders/documentDownload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   PhoneProducts,
@@ -88,7 +90,7 @@ export function ProductionWorkbench({
   onSaved,
   onCommitted,
   onExport,
-  exporting = false,
+  exporting = null,
 }: {
   record: RaRecord;
   items: RaRecord[];
@@ -98,8 +100,8 @@ export function ProductionWorkbench({
   onCancel?: () => void;
   onSaved: () => Promise<unknown>;
   onCommitted?: () => void;
-  onExport?: () => void;
-  exporting?: boolean;
+  onExport?: (format: ExportFormat) => void;
+  exporting?: ExportFormat | null;
 }) {
   const inFlight = useRef(false);
   const nameInput = useRef<HTMLInputElement>(null);
@@ -575,7 +577,7 @@ export function ProductionWorkbench({
                 id={String(record.id)}
                 label={String(record.document_number || "生产单")}
                 redirectTo="/production"
-                disabled={editing || exporting || busy}
+                disabled={editing || !!exporting || busy}
               />
             )}
           </div>
@@ -982,13 +984,14 @@ export function ProductionWorkbench({
           )}
         </fieldset>
         {!isNew && onExport && (
-          <Button
-            variant="outline"
-            disabled={editing || exporting || disabled}
-            onClick={onExport}
-          >
-            {exporting ? "正在导出生产单…" : "导出 Production XLSX"}
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <DocumentExportButtons
+              disabled={editing || disabled}
+              exporting={exporting}
+              onExport={onExport}
+              prefix="Production "
+            />
+          </div>
         )}
       </section>
     </InstructionUploadContext.Provider>

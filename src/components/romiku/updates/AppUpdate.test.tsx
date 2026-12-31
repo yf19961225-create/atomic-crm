@@ -66,7 +66,9 @@ it("releases a temporary form draft before the first update click after navigati
   }
   const refresh = vi.fn();
   const screen = await render(<Page />);
-  await screen.getByRole("textbox", { name: "draft" }).fill("login in progress");
+  await screen
+    .getByRole("textbox", { name: "draft" })
+    .fill("login in progress");
   await expect
     .element(screen.getByRole("button", { name: "稍后刷新" }))
     .toBeVisible();
@@ -174,7 +176,13 @@ it("does not navigate when the click-time version request fails", async () => {
   );
   await screen.getByRole("button", { name: "立即刷新" }).click();
   await expect
-    .element(screen.getByText("新版本暂时加载失败，请稍后重试。"))
+    .element(
+      screen.getByText(
+        import.meta.env.VITE_DEPLOYMENT_ENV === "preview"
+          ? "版本号检查失败，已保留当前页面。请检查网络后重试。"
+          : "新版本暂时加载失败，请稍后重试。",
+      ),
+    )
     .toBeVisible();
   expect(refresh).not.toHaveBeenCalled();
 });
@@ -294,7 +302,9 @@ it("protects the native customer archive form on an otherwise read-only Order", 
           fetchVersion={async () => "b".repeat(40)}
           refresh={vi.fn()}
         />
-        <OrderCustomerArchive record={{ id: "qa-order" }} />
+        <OrderCustomerArchive
+          record={{ id: "qa-order", status: "confirmed" }}
+        />
       </CoreAdminContext>
     </MemoryRouter>,
   );

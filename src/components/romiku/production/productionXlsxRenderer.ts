@@ -1,3 +1,4 @@
+import { packedQuantity } from "../orders/documentFormulas";
 import JSZip from "jszip";
 import ExcelJS from "exceljs";
 import {
@@ -42,6 +43,7 @@ export async function renderProductionXlsx(
     throw new Error("生产单没有已保存的产品项，无法导出。");
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
+  workbook.calcProperties.fullCalcOnLoad = true;
   const sheet = workbook.worksheets[0];
   // Canonical A:H template: C barcode, D image, E description.
   const product = captureStyle(sheet, 4, 8),
@@ -75,7 +77,7 @@ export async function renderProductionXlsx(
       item.description,
       item.cartons,
       item.qtyPerCarton,
-      item.quantity,
+      packedQuantity(row, item),
     ].forEach((value, column) => {
       sheet.getCell(row, column + 1).value = value;
     });
@@ -88,9 +90,15 @@ export async function renderProductionXlsx(
   applyStyle(sheet, footerRow, footer, 8);
   sheet.mergeCells(`A${footerRow}:E${footerRow}`);
   sheet.getCell(footerRow, 1).value = labels.cartons;
-  sheet.getCell(footerRow, 6).value = model.totals.cartons;
+  sheet.getCell(footerRow, 6).value = {
+    formula: `SUM(F4:F${footerRow - 1})`,
+    result: model.totals.cartons,
+  };
   sheet.getCell(footerRow, 7).value = labels.quantity;
-  sheet.getCell(footerRow, 8).value = model.totals.quantity;
+  sheet.getCell(footerRow, 8).value = {
+    formula: `SUM(H4:H${footerRow - 1})`,
+    result: model.totals.quantity,
+  };
   applyStyle(sheet, requirementsRow, requirements, 8);
   sheet.mergeCells(`A${requirementsRow}:B${requirementsRow}`);
   sheet.mergeCells(`C${requirementsRow}:H${requirementsRow}`);
@@ -149,6 +157,7 @@ export async function renderProductionXlsx(
   photos.forEach((image) => {
     if (image) images.push({ ...image, column: 3 });
   });
+  sheet.pageSetup.printTitlesRow = "3:3";
   sheet.pageSetup.printArea = `A1:H${requirementsRow}`;
   const output = await preserveTemplatePackage(
     template,

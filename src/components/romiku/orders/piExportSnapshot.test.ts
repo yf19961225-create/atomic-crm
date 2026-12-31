@@ -6,13 +6,13 @@ import {
   withPiExportSnapshot,
 } from "./piExportSnapshot";
 
-it("creates independent PI export and banking snapshots with visible blocks", () => {
+it("creates independent PI export and banking snapshots with terms hidden and banking visible", () => {
   const first = defaultPiExportSnapshot();
   const second = defaultPiExportSnapshot();
   first.seller.company_name = "Current PI only";
   expect(second.seller.company_name).toContain("ROMIKU");
   expect(first.template_key).toBe("pi");
-  expect(first.terms_visible).toBe(true);
+  expect(first.terms_visible).toBe(false);
   expect(Object.keys(first.terms)).toHaveLength(8);
   expect(second.seller).toMatchObject({
     company_name: "YIWU ROMIKU NAIL SUPPLY 义乌络洣库美甲",

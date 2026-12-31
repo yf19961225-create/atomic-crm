@@ -17,6 +17,7 @@ it("normalizes a PI from saved snapshots with a non-30% payment split", () => {
       },
       terms_snapshot: {
         pi_export: {
+          terms_visible: true,
           seller: { company_name: "Saved seller" },
           terms: { payment: { text: "Saved PI terms" } },
         },

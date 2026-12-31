@@ -26,7 +26,7 @@ it("stages PI-only Seller, Buyer, Terms and Banking snapshot edits", async () =>
   await screen.getByRole("button", { name: /导出信息/ }).click();
   await expect
     .element(screen.getByLabelText("显示条款与条件", { exact: true }))
-    .toBeChecked();
+    .not.toBeChecked();
   await expect
     .element(screen.getByLabelText("显示银行信息", { exact: true }))
     .toBeChecked();

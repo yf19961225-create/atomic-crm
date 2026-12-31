@@ -21,7 +21,7 @@ it("defaults new Orders to hidden customer codes and restores legacy coded Order
 it("initializes the eight Order Terms from the fixed workbook defaults", () => {
   const terms = defaultOrderExportSnapshot().terms;
   expect(terms.payment).toEqual({
-    visible: true,
+    visible: false,
     text: "30% deposit by T/T in advance; the remaining 70% to be paid in full within 7 days of receiving notification that the goods are ready for dispatch and prior to shipment\n预付 30% 电汇（T/T）定金；在收到货物已准备好发运的通知后 7 天内，且在出运前，付清其余 70% 的尾款。",
   });
   expect(terms.bank_charges.text).toBe(
@@ -58,10 +58,21 @@ it("keeps a saved Order-level Term override without changing defaults", () => {
   );
 });
 
-it("keeps Terms visible by default and preserves an Order-level visibility choice", () => {
-  expect(defaultOrderExportSnapshot().terms_visible).toBe(true);
+it("keeps Terms hidden by default and preserves an Order-level visibility choice", () => {
+  expect(defaultOrderExportSnapshot().terms_visible).toBe(false);
   expect(
     orderExportSnapshot({ order_export: { terms_visible: false } })
       .terms_visible,
   ).toBe(false);
+});
+
+it("keeps conversion defaults off but restores an explicit payment choice", () => {
+  const terms = { payment: { text: "Saved payment", visible: true } };
+  expect(
+    orderExportSnapshot({ order_export: { terms } }).terms.payment,
+  ).toEqual({ ...terms.payment, visible: false });
+  expect(
+    orderExportSnapshot({ order_export: { terms_visible: true, terms } }).terms
+      .payment,
+  ).toEqual(terms.payment);
 });

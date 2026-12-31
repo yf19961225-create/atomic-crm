@@ -1,7 +1,13 @@
+import {
+  commercialTotals,
+  packedQuantity,
+  lineTotal,
+} from "./documentFormulas";
 import ExcelJS from "exceljs";
 import type { PiExportModel } from "./piExportModel";
 import {
   applyStyle,
+  writeDocumentHeader,
   quantityNumberFormat,
   captureStyle,
   clearResidualDynamicMerges,
@@ -91,6 +97,7 @@ export async function renderPiXlsx(
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
+  workbook.calcProperties.fullCalcOnLoad = true;
   const sheet = workbook.worksheets[0];
   const titles = {
     totalCtn: sheet.getCell("A13").text,
@@ -136,8 +143,12 @@ export async function renderPiXlsx(
   );
   clearDynamicMerges(sheet, Math.max(33, layout.lastRow));
   sheet.name = model.worksheetName;
-  sheet.getCell("J1").value =
-    `${model.document.number}\n${formatDate(model.document.date)}`;
+  writeDocumentHeader(
+    sheet,
+    10,
+    model.document.number,
+    formatDate(model.document.date),
+  );
   [
     model.seller.company_name,
     model.seller.address,
@@ -172,9 +183,9 @@ export async function renderPiXlsx(
     sheet.getCell(row, 6).value = item.cartons;
     sheet.getCell(row, 7).value = item.qtyPerCarton;
     sheet.getCell(row, 7).numFmt = quantityNumberFormat(item.qtyPerCarton);
-    sheet.getCell(row, 8).value = item.quantity;
+    sheet.getCell(row, 8).value = packedQuantity(row, item);
     sheet.getCell(row, 9).value = item.unitPrice;
-    sheet.getCell(row, 10).value = item.amount;
+    sheet.getCell(row, 10).value = lineTotal(row, item.amount);
     sheet.getCell(row, 9).numFmt = moneyFormat(model.currency);
     sheet.getCell(row, 10).numFmt = moneyFormat(model.currency);
   });
@@ -185,50 +196,31 @@ export async function renderPiXlsx(
       options.confirmMissing,
     )
   ).filter((image): image is NonNullable<typeof image> => Boolean(image));
-  const summary = (
-    row: number,
-    style: RowStyle,
-    title: string,
-    amount: number,
-  ) => {
+  const summary = (row: number, style: RowStyle, title: string) => {
     applyStyle(sheet, row, style);
     sheet.mergeCells(`A${row}:I${row}`);
     sheet.getCell(row, 1).value = title;
-    sheet.getCell(row, 10).value = amount;
     sheet.getCell(row, 10).numFmt = moneyFormat(model.currency);
   };
   applyStyle(sheet, layout.summaryStart, styles.summary);
   sheet.mergeCells(`A${layout.summaryStart}:E${layout.summaryStart}`);
   sheet.mergeCells(`G${layout.summaryStart}:I${layout.summaryStart}`);
   sheet.getCell(layout.summaryStart, 1).value = titles.totalCtn;
-  sheet.getCell(layout.summaryStart, 6).value = model.totals.totalCtn;
   sheet.getCell(layout.summaryStart, 7).value = titles.subtotal;
-  sheet.getCell(layout.summaryStart, 10).value = model.totals.subtotal;
   sheet.getCell(layout.summaryStart, 10).numFmt = moneyFormat(model.currency);
-  summary(
-    layout.freightRow,
-    styles.freight,
-    titles.freight,
-    model.totals.freight,
-  );
-  summary(
-    layout.totalAmountRow,
-    styles.total,
-    titles.total,
-    model.totals.total,
-  );
+  summary(layout.freightRow, styles.freight, titles.freight);
+  summary(layout.totalAmountRow, styles.total, titles.total);
   summary(
     layout.depositRow,
     styles.deposit,
     percentageLabel(titles.deposit, model.payment.depositPercent),
-    model.payment.deposit,
   );
   summary(
     layout.balanceRow,
     styles.balance,
     percentageLabel(titles.balance, 100 - model.payment.depositPercent),
-    model.payment.balance,
   );
+  commercialTotals(sheet, layout, { ...model.totals, ...model.payment });
   if (layout.termsTitleRow) {
     applyStyle(sheet, layout.termsTitleRow, styles.termsTitle);
     sheet.mergeCells(`A${layout.termsTitleRow}:J${layout.termsTitleRow}`);

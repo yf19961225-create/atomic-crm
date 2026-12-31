@@ -65,7 +65,10 @@ it.each([1, 5, 20])(
       `SKU-${count}`,
     );
     expect(sheet.getCell("G9").numFmt).toBe("¥#,##0.00;[Red]-¥#,##0.00");
-    expect(sheet.getCell("H9").value).toBe(0.06);
+    expect(sheet.getCell("H9").value).toEqual({
+      formula: "50*40*30/1000000",
+      result: 0.06,
+    });
     expect(workbookXml).toMatch(
       new RegExp(
         `_xlnm\\.Print_Area[^>]*>[^<]*\\$A1:\\$H${layout.lastProductRow}`,
@@ -232,7 +235,7 @@ it.each([1, 5, 20])(
       }
       expect(sh.getCell(9, end - 2).value).toBe(12);
       expect(sh.getCell(9, end - 1).value).toBe(1.5);
-      expect(sh.getCell(9, end).value).toBe(0.06);
+      expect(sh.getCell(9, end).result).toBe(0.06);
       for (let c = 1; c <= end; c++) {
         expect(sh.getColumn(c).width).toBe(sourceSheet.getColumn(c).width);
         for (let index = 0; index < count; index++) {

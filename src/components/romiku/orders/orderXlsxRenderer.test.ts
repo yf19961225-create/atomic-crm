@@ -105,6 +105,7 @@ it("removes the payment term row and closes the Terms gap when hidden", async ()
       document_number: "RCI260923001",
       terms_snapshot: {
         order_export: {
+          terms_visible: true,
           terms: { payment: { visible: false, text: "Retained but hidden" } },
         },
       },
@@ -197,7 +198,10 @@ it("exports a saved Order-level Terms override without changing the defaults", a
       document_number: "RCI260923002",
       terms_snapshot: {
         order_export: {
-          terms: { payment: { text: "Saved Order payment terms" } },
+          terms_visible: true,
+          terms: {
+            payment: { visible: true, text: "Saved Order payment terms" },
+          },
         },
       },
     },
@@ -301,6 +305,12 @@ it.each([1, 2, 5, 8, 20, 30])(
     const model = normalizeOrderExportModel(
       {
         document_number: "RCI260923001",
+        terms_snapshot: {
+          order_export: {
+            terms_visible: true,
+            terms: { payment: { visible: true } },
+          },
+        },
         document_date: "2026-09-23",
         currency: "USD",
         freight: 2,
@@ -575,16 +585,26 @@ it("preserves fractional quantity display in exported XLSX", async () => {
 
 it("keeps multi-line specifications, long requirements and totals inside their cells", async () => {
   const template = await fetch(templateUrl).then((r) => r.arrayBuffer());
-  const model = normalizeOrderExportModel({}, [
+  const model = normalizeOrderExportModel(
     {
-      id: "test",
-      sku: "",
-      quantity: 1,
-      unit_price: 12500000,
-      product_snapshot: {},
-      packing_snapshot: {},
+      terms_snapshot: {
+        order_export: {
+          terms_visible: true,
+          terms: { payment: { visible: true } },
+        },
+      },
     },
-  ]);
+    [
+      {
+        id: "test",
+        sku: "",
+        quantity: 1,
+        unit_price: 12500000,
+        product_snapshot: {},
+        packing_snapshot: {},
+      },
+    ],
+  );
   model.items[0].specification =
     "Type C\n35,000 RPM\nPink\nGift box\nExtra bits";
   model.requirements = "请保留所有包装信息\n".repeat(5);

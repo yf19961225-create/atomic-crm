@@ -55,7 +55,10 @@ it.each([1, 5, 20])(
           shipping_address: "Buyer address",
         },
         terms_snapshot: {
-          pi_export: { seller: { company_name: "Saved seller" } },
+          pi_export: {
+            terms_visible: true,
+            seller: { company_name: "Saved seller" },
+          },
         },
         bank_snapshot: { bank_name: "Saved bank" },
       },
@@ -89,9 +92,9 @@ it.each([1, 5, 20])(
     expect(sheet.getCell("B9").text).toBe("SKU-1");
     expect(sheet.getCell("J9").numFmt).toBe("¥#,##0.00;[Red]-¥#,##0.00");
     expect(sheet.getCell(`A${layout.depositRow}`).text).toContain("40%");
-    expect(sheet.getCell(`J${layout.depositRow}`).value).toBe(40);
+    expect(sheet.getCell(`J${layout.depositRow}`).result).toBe(40);
     expect(sheet.getCell(`A${layout.balanceRow}`).text).toContain("60%");
-    expect(sheet.getCell(`J${layout.balanceRow}`).value).toBe(60);
+    expect(sheet.getCell(`J${layout.balanceRow}`).result).toBe(60);
     expect(sheet.getCell(`C${layout.bankRows[2]}`).text).toBe("Saved bank");
     expect(merges).toContain(`A${layout.summaryStart}:E${layout.summaryStart}`);
     expect(merges).toContain(`G${layout.summaryStart}:I${layout.summaryStart}`);

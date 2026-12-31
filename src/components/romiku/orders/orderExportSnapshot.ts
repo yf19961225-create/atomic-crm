@@ -29,7 +29,7 @@ export type OrderExportSnapshot = {
 export const defaultOrderExportSnapshot = (): OrderExportSnapshot => ({
   template_key: "order",
   customer_code_visible: false,
-  terms_visible: true,
+  terms_visible: false,
   seller: {
     company_name: "YIWU ROMIKU NAIL SUPPLY 义乌络洣库美甲",
     address:
@@ -40,7 +40,7 @@ export const defaultOrderExportSnapshot = (): OrderExportSnapshot => ({
   },
   terms: {
     payment: {
-      visible: true,
+      visible: false,
       text: "30% deposit by T/T in advance; the remaining 70% to be paid in full within 7 days of receiving notification that the goods are ready for dispatch and prior to shipment\n预付 30% 电汇（T/T）定金；在收到货物已准备好发运的通知后 7 天内，且在出运前，付清其余 70% 的尾款。",
     },
     bank_charges: {
@@ -75,7 +75,7 @@ export function orderExportSnapshot(value: unknown): OrderExportSnapshot {
   return {
     template_key: "order",
     customer_code_visible: exportSnapshot.customer_code_visible === true,
-    terms_visible: exportSnapshot.terms_visible !== false,
+    terms_visible: exportSnapshot.terms_visible === true,
     seller: { ...defaults.seller, ...exportSnapshot.seller },
     terms: Object.fromEntries(
       Object.entries(defaults.terms).map(([key, term]) => [
@@ -83,6 +83,10 @@ export function orderExportSnapshot(value: unknown): OrderExportSnapshot {
         {
           ...term,
           ...(exportSnapshot.terms?.[key as keyof typeof defaults.terms] || {}),
+          // The conversion trigger populates payment.visible without an explicit export choice.
+          ...(key === "payment" && exportSnapshot.terms_visible === undefined
+            ? { visible: false }
+            : {}),
         },
       ]),
     ) as OrderExportSnapshot["terms"],

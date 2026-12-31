@@ -1,7 +1,9 @@
+import { packedQuantity } from "../orders/documentFormulas";
 import ExcelJS from "exceljs";
 import type { PackingExportModel } from "./packingExportModel";
 import {
   applyStyle,
+  writeDocumentHeader,
   quantityNumberFormat,
   captureStyle,
   clearResidualDynamicMerges,
@@ -69,6 +71,7 @@ export async function renderPackingXlsx(
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
+  workbook.calcProperties.fullCalcOnLoad = true;
   const sheet = workbook.worksheets[0];
   const styles = {
     first: captureStyle(sheet, PRODUCT_START, COLUMNS),
@@ -102,8 +105,7 @@ export async function renderPackingXlsx(
     Math.max(15, layout.lastSummaryRow),
   );
   sheet.name = model.worksheetName;
-  sheet.getCell("P1").value =
-    `${model.document.number}\n${model.document.date}`;
+  writeDocumentHeader(sheet, 16, model.document.number, model.document.date);
   [
     model.seller.company_name,
     model.seller.address,
@@ -139,14 +141,26 @@ export async function renderPackingXlsx(
       item.cartons,
       item.qtyPerCarton,
       item.unit,
-      item.quantity,
+      packedQuantity(row, item),
       item.lengthCm,
       item.widthCm,
       item.heightCm,
-      item.cartonCbm,
+      item.cartonCbm === null
+        ? null
+        : {
+            formula: `J${row}*K${row}*L${row}/1000000`,
+            result: item.cartonCbm,
+          },
       item.cartonWeightKg,
-      item.totalCbm,
-      item.totalWeightKg,
+      item.cartonCbm !== null &&
+      item.totalCbm !== null &&
+      Math.abs(item.totalCbm - item.cartons * item.cartonCbm) < 1e-9
+        ? { formula: `F${row}*M${row}`, result: item.totalCbm }
+        : item.totalCbm,
+      item.totalWeightKg !== null &&
+      Math.abs(item.totalWeightKg - item.cartons * item.cartonWeightKg) < 1e-9
+        ? { formula: `F${row}*N${row}`, result: item.totalWeightKg }
+        : item.totalWeightKg,
     ].forEach((value, column) => {
       if (column !== 3) sheet.getCell(row, column + 1).value = value;
     });
@@ -173,7 +187,13 @@ export async function renderPackingXlsx(
       applyStyle(sheet, row, styles.totals[index], COLUMNS);
       sheet.mergeCells(`A${row}:O${row}`);
       sheet.getCell(row, 1).value = titles[index];
-      sheet.getCell(row, 16).value = value;
+      const col = ["F", "O", "P"][index];
+      sheet.getCell(row, 16).value = model.items.length
+        ? {
+            formula: `SUM(${col}${PRODUCT_START}:${col}${layout.lastProductRow})`,
+            result: value,
+          }
+        : value;
       sheet.getCell(row, 16).numFmt =
         index === 0 ? "0" : index === 1 ? "0.000" : "0.00";
     },

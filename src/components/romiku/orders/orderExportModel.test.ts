@@ -19,6 +19,7 @@ it("normalizes only saved snapshots, sorts position/id and inserts money rows co
       terms_snapshot: {
         order_export: {
           seller: { company_name: "Saved Seller" },
+          terms_visible: true,
           terms: { payment: { text: "saved", visible: false } },
         },
       },

@@ -1,3 +1,5 @@
+import { DocumentExportButtons } from "./DocumentExport";
+import { type ExportFormat, downloadDocument } from "./documentDownload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import {
   useDocumentBackLink,
@@ -86,15 +88,6 @@ import {
 import { normalizePiExportModel } from "./piExportModel";
 import orderTemplateUrl from "@/assets/order-templates/ROMIKU_订单_模板.xlsx?url";
 import piTemplateUrl from "@/assets/pi-templates/ROMIKU_PI_模板.xlsx?url";
-
-function download(data: BlobPart, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 function DocumentSources({
   record,
@@ -687,7 +680,7 @@ function DocumentEditor({
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [failed, setFailed] = useState(false);
-  type ExportFormat = "xlsx" | "pdf";
+
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [missingCodes, setMissingCodes] = useState<{
     rows: number[];
@@ -737,20 +730,11 @@ function DocumentEditor({
       const xlsx = await renderOrderXlsx(model, template, {
         confirmMissing: (message) => window.confirm(message),
       });
-      const filename = documentXlsxFilename(record, "ORDER");
-      if (format === "pdf") {
-        const { orderXlsxToPdf } = await import("./orderPdfRenderer");
-        download(
-          await orderXlsxToPdf(xlsx),
-          "application/pdf",
-          filename.replace(/(?:\.pdf)?\.xlsx$/i, ".pdf"),
-        );
-        return;
-      }
-      download(
+      await downloadDocument(
         xlsx,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        filename,
+        "order",
+        format,
+        documentXlsxFilename(record, "ORDER"),
       );
     } catch (cause) {
       setFailed(true);
@@ -759,7 +743,8 @@ function DocumentEditor({
       setExporting(null);
     }
   };
-  const exportPi = async () => {
+  const exportPi = async (format: ExportFormat) => {
+    if (exporting) return;
     if (kind !== "pi" || !itemsReady) return;
     if (session.editing) {
       setFailed(true);
@@ -767,6 +752,9 @@ function DocumentEditor({
       return;
     }
     const model = normalizePiExportModel(record, items.data || []);
+    setExporting(format);
+    setFailed(false);
+    setMessage("");
     try {
       const template = await fetch(piTemplateUrl).then((response) =>
         response.arrayBuffer(),
@@ -775,14 +763,17 @@ function DocumentEditor({
       const xlsx = await renderPiXlsx(model, template, {
         confirmMissing: (message) => window.confirm(message),
       });
-      download(
+      await downloadDocument(
         xlsx,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "pi",
+        format,
         documentXlsxFilename(record, "PI"),
       );
     } catch (cause) {
       setFailed(true);
       setMessage(errorMessage(cause));
+    } finally {
+      setExporting(null);
     }
   };
   const phone = useIsMobile();
@@ -1186,21 +1177,11 @@ function DocumentEditor({
           actions={
             <>
               {editActions}
-              {(["xlsx", "pdf"] as const).map((format) => (
-                <Button
-                  key={format}
-                  type="button"
-                  variant="outline"
-                  disabled={
-                    session.editing || !itemsReady || exporting !== null
-                  }
-                  onClick={() => void exportOrder(format)}
-                >
-                  {exporting === format
-                    ? "生成中…"
-                    : "导出 " + format.toUpperCase()}
-                </Button>
-              ))}
+              <DocumentExportButtons
+                disabled={session.editing || !itemsReady}
+                exporting={exporting}
+                onExport={exportOrder}
+              />
               {!session.editing && <OrderCustomerArchive record={record} />}
               {deleteAction}
             </>
@@ -1284,14 +1265,11 @@ function DocumentEditor({
         actions={
           <>
             {editActions}
-            <Button
-              type="button"
-              variant="outline"
+            <DocumentExportButtons
               disabled={session.editing || !itemsReady}
-              onClick={() => void exportPi()}
-            >
-              导出 XLSX
-            </Button>
+              exporting={exporting}
+              onExport={exportPi}
+            />
             {deleteAction}
           </>
         }

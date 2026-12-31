@@ -18,7 +18,7 @@ it("initializes direct PI export and banking snapshots", async () => {
   });
   const { data } = await createDocument(provider, "pi", "Buyer");
   expect(data.terms_snapshot).toMatchObject({
-    pi_export: { template_key: "pi", terms_visible: true },
+    pi_export: { template_key: "pi", terms_visible: false },
   });
   expect(data.bank_snapshot).toMatchObject({ bank_information_visible: true });
 });

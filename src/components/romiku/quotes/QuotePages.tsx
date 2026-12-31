@@ -1,3 +1,8 @@
+import { DocumentExportButtons } from "../orders/DocumentExport";
+import {
+  type ExportFormat,
+  downloadDocument,
+} from "../orders/documentDownload";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { useListParams } from "../shared/useListParams";
 import {
@@ -64,15 +69,6 @@ import { DocumentConversion } from "../orders/DocumentConversion";
 import { quoteStatusChoices, quoteStatusLabel } from "../commercialLabels";
 import { InlineStatusSelect } from "../shared/InlineStatusSelect";
 import quoteTemplateUrl from "@/assets/quote-templates/ROMIKU_报价单_模板.xlsx?url";
-
-function download(data: BlobPart, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  setTimeout(() => URL.revokeObjectURL(url), 0);
-}
 
 function SourceLinks({
   record,
@@ -422,6 +418,7 @@ function QuoteEditor({
   const cache = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
   const [failed, setFailed] = useState(false);
   const record = (snapshot.data?.header ?? initialRecord) as RaRecord;
   const items = {
@@ -512,7 +509,8 @@ function QuoteEditor({
       setBusy(false);
     }
   };
-  const exportQuote = async () => {
+  const exportQuote = async (format: ExportFormat) => {
+    if (exporting) return;
     if (!quoteReadyForEdit) {
       setFailed(true);
       setMessage("请等待报价单及产品明细加载完成后再导出。");
@@ -523,6 +521,9 @@ function QuoteEditor({
       setMessage("请先保存当前 Quote，再导出已保存的快照。");
       return;
     }
+    setExporting(format);
+    setFailed(false);
+    setMessage("");
     try {
       const model = normalizeQuoteExportModel(record, items.data || []);
       const template = await fetch(
@@ -534,14 +535,17 @@ function QuoteEditor({
       const xlsx = await renderQuoteXlsx(model, template, {
         confirmMissing: (message) => window.confirm(message),
       });
-      download(
+      await downloadDocument(
         xlsx,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "quote",
+        format,
         documentXlsxFilename(record, "QUOTE"),
       );
     } catch (cause) {
       setFailed(true);
       setMessage(errorMessage(cause));
+    } finally {
+      setExporting(null);
     }
   };
   const languageSelector = (
@@ -639,14 +643,11 @@ function QuoteEditor({
           sourceId={String(record.id)}
           expectedSourceRevision={Number(record.revision)}
         />
-        <Button
-          type="button"
-          variant="outline"
+        <DocumentExportButtons
           disabled={session.editing || !quoteReadyForEdit}
-          onClick={() => void exportQuote()}
-        >
-          导出 XLSX
-        </Button>
+          exporting={exporting}
+          onExport={exportQuote}
+        />
       </div>
       <p className="text-muted-foreground text-sm">
         保留来源链接；报价单修改仅应用于此单据。

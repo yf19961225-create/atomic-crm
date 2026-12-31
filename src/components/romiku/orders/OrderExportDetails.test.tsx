@@ -11,9 +11,10 @@ it("stores the complete Terms visibility switch in the current Order export snap
 
   await screen.getByRole("button", { name: /导出信息/ }).click();
   const toggle = screen.getByLabelText("显示条款与条件");
-  await expect.element(toggle).toBeChecked();
+  await expect.element(toggle).not.toBeChecked();
+  await expect.element(screen.getByLabelText("显示付款条件")).not.toBeChecked();
   await toggle.click();
 
   const next = onChange.mock.lastCall?.[0] as Record<string, unknown>;
-  expect(orderExportSnapshot(next.terms_snapshot).terms_visible).toBe(false);
+  expect(orderExportSnapshot(next.terms_snapshot).terms_visible).toBe(true);
 });

@@ -2,6 +2,7 @@ import ExcelJS from "exceljs";
 import type { QuoteExportModel } from "./quoteExportModel.js";
 import {
   applyStyle,
+  writeDocumentHeader,
   quantityNumberFormat,
   captureStyle,
   clearResidualDynamicMerges,
@@ -77,6 +78,7 @@ export async function renderQuoteXlsx(
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
+  workbook.calcProperties.fullCalcOnLoad = true;
   const sheet = workbook.worksheets[0];
   const columns = model.templateKind === "website" ? 9 : 8;
   const styles = {
@@ -121,8 +123,12 @@ export async function renderQuoteXlsx(
       };
     }
   }
-  sheet.getCell(1, columns).value =
-    `${model.document.number}\n${formatDate(model.document.date)}`;
+  writeDocumentHeader(
+    sheet,
+    columns,
+    model.document.number,
+    formatDate(model.document.date),
+  );
   if (!options.preserveTemplateSeller)
     [
       model.seller.company_name,
@@ -152,7 +158,10 @@ export async function renderQuoteXlsx(
       styleForProductRow(index, model.items.length, styles),
       columns,
     );
-    sheet.getCell(row, 1).value = item.position;
+    sheet.getCell(row, 1).value = {
+      formula: `ROW()-${PRODUCT_START - 1}`,
+      result: item.position,
+    };
     sheet.getCell(row, 2).value = item.sku;
     sheet.getCell(row, 3).value = item.name;
     sheet.getCell(row, 5).value = item.specification;
@@ -162,7 +171,13 @@ export async function renderQuoteXlsx(
       item.qtyPerCarton,
     );
     sheet.getCell(row, columns - 1).value = item.unitPrice;
-    sheet.getCell(row, columns).value = item.cartonCbm;
+    sheet.getCell(row, columns).value =
+      item.dimensions && item.cartonCbm !== null
+        ? {
+            formula: item.dimensions.join("*") + "/1000000",
+            result: item.cartonCbm,
+          }
+        : item.cartonCbm;
     sheet.getCell(row, columns - 1).numFmt = moneyFormat(model.currency);
     sheet.getCell(row, columns).numFmt = "0.000";
   });

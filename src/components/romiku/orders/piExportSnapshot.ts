@@ -33,7 +33,7 @@ export const defaultPiExportSnapshot = (): PiExportSnapshot => {
   const order = defaultOrderExportSnapshot();
   return {
     template_key: "pi",
-    terms_visible: true,
+    terms_visible: false,
     seller: {
       ...order.seller,
       address:
@@ -49,7 +49,7 @@ export function piExportSnapshot(value: unknown): PiExportSnapshot {
   if (!saved) return defaults;
   return {
     template_key: "pi",
-    terms_visible: saved.terms_visible !== false,
+    terms_visible: saved.terms_visible === true,
     seller: { ...defaults.seller, ...saved.seller },
     terms: Object.fromEntries(
       Object.entries(defaults.terms).map(([key, term]) => [

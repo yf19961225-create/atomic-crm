@@ -69,7 +69,10 @@ it.each([1, 4, 5, 20])(
     expect(sheet.getCell(`B${layout.lastProductRow}`).text).toBe(
       `SKU-${count}`,
     );
-    expect(sheet.getCell("M9").value).toBe(0.06);
+    expect(sheet.getCell("M9").value).toEqual({
+      formula: "J9*K9*L9/1000000",
+      result: 0.06,
+    });
     expect(sheet.getCell("F9").numFmt).toBe("0");
     expect(sheet.getCell("G9").numFmt).toBe("0");
     expect(sheet.getCell("I9").numFmt).toBe("0");
@@ -83,7 +86,7 @@ it.each([1, 4, 5, 20])(
     expect(sheet.getCell("N9").numFmt).toBe("0.00");
     expect(sheet.getCell("O9").numFmt).toBe("0.000");
     expect(sheet.getCell("P9").numFmt).toBe("0.00");
-    expect(sheet.getCell(`P${layout.totalsStart}`).value).toBe(
+    expect(sheet.getCell(`P${layout.totalsStart}`).result).toBe(
       (count * (count + 1)) / 2,
     );
     expect(workbookXml).toMatch(
@@ -185,7 +188,9 @@ it("preserves fractional packing quantity display in exported XLSX", async () =>
     const format = Number.isInteger(value) ? "0" : "0.0##############";
     expect(sheet.getCell(row, 7).value).toBe(value);
     expect(sheet.getCell(row, 7).numFmt).toBe(format);
-    expect(sheet.getCell(row, 9).value).toBe(value);
+    expect(sheet.getCell(row, 9).result ?? sheet.getCell(row, 9).value).toBe(
+      value,
+    );
     expect(sheet.getCell(row, 9).numFmt).toBe(format);
   });
 });

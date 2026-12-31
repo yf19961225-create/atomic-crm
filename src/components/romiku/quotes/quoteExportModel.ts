@@ -25,6 +25,7 @@ export type QuoteExportItem = {
   unitPrice: number | null;
   requestedQuantity: number | null;
   cartonCbm: number | null;
+  dimensions?: number[];
 };
 
 export type QuoteExportModel = {
@@ -75,6 +76,14 @@ export function normalizeQuoteExportModel(
     items: ordered.map((item, index) => {
       const product = object(item.product_snapshot);
       const packing = object(item.packing_snapshot);
+      const dimensions = [
+        packing.length_cm,
+        packing.width_cm,
+        packing.height_cm,
+      ].map(Number);
+      const derived =
+        numberOrNull(packing.carton_cbm) === null &&
+        dimensions.every((n) => Number.isFinite(n) && n > 0);
       return {
         position: index + 1,
         sku: String(item.sku || ""),
@@ -89,6 +98,7 @@ export function normalizeQuoteExportModel(
             ? numberOrNull(item.requested_quantity_snapshot)
             : null,
         cartonCbm: cartonCbmFromPacking(packing),
+        ...(derived ? { dimensions } : {}),
       };
     }),
   };

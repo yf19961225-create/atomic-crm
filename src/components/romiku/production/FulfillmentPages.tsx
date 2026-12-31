@@ -1,3 +1,8 @@
+import { DocumentExportButtons } from "../orders/DocumentExport";
+import {
+  type ExportFormat,
+  downloadDocument,
+} from "../orders/documentDownload";
 import { AtomicSaveRecovery } from "../commercial/AtomicSaveRecovery";
 import {
   readDocumentSnapshot,
@@ -42,15 +47,6 @@ import { normalizeProductionExportModel } from "./productionExportModel";
 import { hydrateProductionMarkingImages } from "../marking/markingAssets";
 import productionTemplateUrl from "@/assets/production-templates/ROMIKU生产单模板.xlsx?url";
 import packingTemplateUrl from "@/assets/packing-templates/ROMIKU_装箱单_模板.xlsx?url";
-
-function download(data: BlobPart, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([data], { type }));
-  const anchor = document.createElement("a");
-  anchor.href = url;
-  anchor.download = name;
-  anchor.click();
-  URL.revokeObjectURL(url);
-}
 
 const localDateTimeLabel = (value: unknown) => {
   if (!value) return "—";
@@ -450,7 +446,7 @@ function FulfillmentEditor({
     config = fulfillmentConfig[kind];
   const [values, setValues] = useState<Values>(record),
     [busy, setBusy] = useState(false),
-    [exporting, setExporting] = useState(false),
+    [exporting, setExporting] = useState<ExportFormat | null>(null),
     [failure, setFailure] = useState(""),
     [saved, setSaved] = useState(false);
   const [baseline, setBaseline] = useState(() => headerSnapshot(kind, record));
@@ -544,9 +540,10 @@ function FulfillmentEditor({
       setBusy(false);
     }
   }
-  async function exportProductionXlsx() {
+  async function exportProductionXlsx(format: ExportFormat) {
+    if (exporting) return;
     if (kind !== "production") return;
-    setExporting(true);
+    setExporting(format);
     setFailure("");
     try {
       const [saved, savedItems, template] = await Promise.all([
@@ -566,20 +563,22 @@ function FulfillmentEditor({
       const xlsx = await renderProductionXlsx(model, template, {
         confirmMissing: (message) => window.confirm(message),
       });
-      download(
+      await downloadDocument(
         xlsx,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "production",
+        format,
         `${model.document.number || "PRODUCTION"}.xlsx`,
       );
     } catch (cause) {
       setFailure(errorMessage(cause));
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   }
-  async function exportPackingXlsx() {
+  async function exportPackingXlsx(format: ExportFormat) {
+    if (exporting) return;
     if (kind !== "packing" || !items.data) return;
-    setExporting(true);
+    setExporting(format);
     setFailure("");
     try {
       const template = await fetch(packingTemplateUrl).then((response) => {
@@ -593,15 +592,16 @@ function FulfillmentEditor({
       const xlsx = await renderPackingXlsx(model, template, {
         confirmMissing: (message) => window.confirm(message),
       });
-      download(
+      await downloadDocument(
         xlsx,
-        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "packing",
+        format,
         `${model.document.number || "PACKING-LIST"}.xlsx`,
       );
     } catch (cause) {
       setFailure(errorMessage(cause));
     } finally {
-      setExporting(false);
+      setExporting(null);
     }
   }
   if (kind === "production") {
@@ -630,7 +630,7 @@ function FulfillmentEditor({
             await items.refetch();
             await onSaved();
           }}
-          onExport={() => void exportProductionXlsx()}
+          onExport={exportProductionXlsx}
           exporting={exporting}
         />
         <StatusHistoryPanel
@@ -654,20 +654,18 @@ function FulfillmentEditor({
         items={items.data}
         actions={
           <>
-            <Button
-              type="button"
-              variant="outline"
-              disabled={!items.data || exporting}
-              onClick={exportPackingXlsx}
-            >
-              导出 Packing XLSX
-            </Button>
+            <DocumentExportButtons
+              disabled={!items.data}
+              exporting={exporting}
+              onExport={exportPackingXlsx}
+              prefix="Packing "
+            />
             <RecordDelete
               kind={kind}
               id={String(record.id)}
               label={String(record.document_number || config.label)}
               redirectTo={config.path}
-              disabled={busy || exporting}
+              disabled={busy || !!exporting}
             />
           </>
         }
