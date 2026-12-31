@@ -233,18 +233,23 @@ it("shows PI XLSX export only for a saved PI and disables it while editing", asy
     .toBeDisabled();
 });
 
-it("warns which Order rows have no customer code before exporting visible customer codes", async () => {
-  const { screen } = await setup("/orders/o", {
-    orderCustomerCodeVisible: true,
-  });
-  await screen.getByRole("button", { name: "导出 XLSX", exact: true }).click();
-  await expect
-    .element(screen.getByRole("alert"))
-    .toHaveTextContent("第 1 行缺少客户货号");
-  await expect
-    .element(screen.getByRole("button", { name: "仍要导出（留空）" }))
-    .toBeVisible();
-});
+it.each(["XLSX", "PDF"])(
+  "warns which Order rows have no customer code before exporting %s",
+  async (format) => {
+    const { screen } = await setup("/orders/o", {
+      orderCustomerCodeVisible: true,
+    });
+    await screen
+      .getByRole("button", { name: "导出 " + format, exact: true })
+      .click();
+    await expect
+      .element(screen.getByRole("alert"))
+      .toHaveTextContent("第 1 行缺少客户货号");
+    await expect
+      .element(screen.getByRole("button", { name: "仍要导出（留空）" }))
+      .toBeVisible();
+  },
+);
 it.each([
   ["pi", "PI"],
   ["orders", "订单"],
@@ -617,6 +622,16 @@ it.each(["pi", "order"] as const)(
         expect(book.worksheets[0].getCell("J1").text).not.toContain(
           "QA-RENAMED-20261026",
         );
+        if (kind === "order") {
+          await screen
+            .getByRole("button", { name: "导出 PDF", exact: true })
+            .click();
+          await expect
+            .poll(() => filename, { timeout: 10000 })
+            .toBe("QA-RENAMED-20261026.pdf");
+          expect(exported!.type).toBe("application/pdf");
+          expect(await exported!.slice(0, 5).text()).toBe("%PDF-");
+        }
       } finally {
         missingPhoto.mockRestore();
         create.mockRestore();

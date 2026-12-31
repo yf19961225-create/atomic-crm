@@ -687,7 +687,12 @@ function DocumentEditor({
   const [busy, setBusy] = useState(false),
     [message, setMessage] = useState(""),
     [failed, setFailed] = useState(false);
-  const [missingCodeRows, setMissingCodeRows] = useState<number[]>([]);
+  type ExportFormat = "xlsx" | "pdf";
+  const [exporting, setExporting] = useState<ExportFormat | null>(null);
+  const [missingCodes, setMissingCodes] = useState<{
+    rows: number[];
+    format: ExportFormat;
+  } | null>(null);
   const record = (snapshot.data?.header ?? initialRecord) as RaRecord;
   const items = {
     ...snapshot,
@@ -704,8 +709,11 @@ function DocumentEditor({
   });
   const confirmDiscard = useUnsavedDocumentGuard(session.dirty);
   const totals = quoteTotals(session.items, session.values);
-  const exportOrder = async (allowBlankCustomerCodes = false) => {
-    if (kind !== "order" || !itemsReady) return;
+  const exportOrder = async (
+    format: ExportFormat,
+    allowBlankCustomerCodes = false,
+  ) => {
+    if (kind !== "order" || !itemsReady || exporting) return;
     if (session.editing) {
       setFailed(true);
       setMessage("请先保存当前 Order，再导出已保存的快照。");
@@ -714,26 +722,41 @@ function DocumentEditor({
     const model = normalizeOrderExportModel(record, items.data || []);
     const missing = missingCustomerCodePositions(model);
     if (missing.length && !allowBlankCustomerCodes) {
-      setMissingCodeRows(missing);
+      setMissingCodes({ rows: missing, format });
       return;
     }
-    setMissingCodeRows([]);
+    setMissingCodes(null);
+    setExporting(format);
+    setFailed(false);
+    setMessage("");
     try {
-      const template = await fetch(orderTemplateUrl).then((response) =>
-        response.arrayBuffer(),
-      );
+      const response = await fetch(orderTemplateUrl);
+      if (!response.ok) throw new Error("订单模板加载失败，请重试。");
+      const template = await response.arrayBuffer();
       const { renderOrderXlsx } = await import("./orderXlsxRenderer");
       const xlsx = await renderOrderXlsx(model, template, {
         confirmMissing: (message) => window.confirm(message),
       });
+      const filename = documentXlsxFilename(record, "ORDER");
+      if (format === "pdf") {
+        const { orderXlsxToPdf } = await import("./orderPdfRenderer");
+        download(
+          await orderXlsxToPdf(xlsx),
+          "application/pdf",
+          filename.replace(/(?:\.pdf)?\.xlsx$/i, ".pdf"),
+        );
+        return;
+      }
       download(
         xlsx,
         "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        documentXlsxFilename(record, "ORDER"),
+        filename,
       );
     } catch (cause) {
       setFailed(true);
       setMessage(errorMessage(cause));
+    } finally {
+      setExporting(null);
     }
   };
   const exportPi = async () => {
@@ -943,20 +966,23 @@ function DocumentEditor({
   );
   const missingCodesNotice = kind === "order" &&
     !session.editing &&
-    missingCodeRows.length > 0 && (
+    missingCodes && (
       <div className="space-y-2" role="alert">
         <p>
-          第 {missingCodeRows.join("、")} 行缺少客户货号；导出后对应的 ITEM.NO
+          第 {missingCodes.rows.join("、")} 行缺少客户货号；导出后对应的 ITEM.NO
           将留空。
         </p>
         <div className="flex gap-2">
-          <Button type="button" onClick={() => void exportOrder(true)}>
+          <Button
+            type="button"
+            onClick={() => void exportOrder(missingCodes.format, true)}
+          >
             仍要导出（留空）
           </Button>
           <Button
             type="button"
             variant="outline"
-            onClick={() => setMissingCodeRows([])}
+            onClick={() => setMissingCodes(null)}
           >
             取消导出
           </Button>
@@ -1160,14 +1186,21 @@ function DocumentEditor({
           actions={
             <>
               {editActions}
-              <Button
-                type="button"
-                variant="outline"
-                disabled={session.editing || !itemsReady}
-                onClick={() => void exportOrder()}
-              >
-                导出 XLSX
-              </Button>
+              {(["xlsx", "pdf"] as const).map((format) => (
+                <Button
+                  key={format}
+                  type="button"
+                  variant="outline"
+                  disabled={
+                    session.editing || !itemsReady || exporting !== null
+                  }
+                  onClick={() => void exportOrder(format)}
+                >
+                  {exporting === format
+                    ? "生成中…"
+                    : "导出 " + format.toUpperCase()}
+                </Button>
+              ))}
               {!session.editing && <OrderCustomerArchive record={record} />}
               {deleteAction}
             </>

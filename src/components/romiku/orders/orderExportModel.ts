@@ -14,6 +14,7 @@ export type OrderExportModel = {
   customerCodeVisible: boolean;
   documentNumber: string;
   documentDate: string;
+  depositPercent: number;
   requirements: string;
   currency: "USD" | "CNY";
   seller: ContactSnapshot;
@@ -93,6 +94,7 @@ export function normalizeOrderExportModel(
     ),
     documentNumber: text(order.document_number),
     documentDate: text(order.document_date),
+    depositPercent,
     requirements: text(order.notes),
     currency: order.currency === "CNY" ? "CNY" : "USD",
     seller: exportSnapshot.seller,

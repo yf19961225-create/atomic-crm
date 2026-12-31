@@ -68,8 +68,11 @@ it("prints only the selected item number without changing the fixed workbook lay
     expect(shown.getCell(`${column}10`).value).toEqual(
       original.getCell(`${column}10`).value,
     );
-  expect(shown.getCell("H10").value).toBe(2);
-  expect(shown.getCell("J10").value).toBe(6);
+  expect(shown.getCell("H10").value).toEqual({ formula: "F10*G10", result: 2 });
+  expect(shown.getCell("J10").value).toEqual({
+    formula: "ROUND(ROUND(H10,4)*ROUND(I10,4),2)",
+    result: 6,
+  });
   expect(shown.columnCount).toBe(original.columnCount);
 });
 
@@ -348,6 +351,23 @@ it.each([1, 2, 5, 8, 20, 30])(
     const sheet = workbook.getWorksheet("ORDER")!;
     expect(sheet.getCell("J1").text).toContain("RCI260923001");
     const summaryStart = 10 + count;
+    expect(sheet.getCell(`F${summaryStart}`).formula).toBe(
+      `SUM(F10:F${9 + count})`,
+    );
+    expect(sheet.getCell(`J${summaryStart}`).formula).toBe(
+      `ROUND(SUM(J10:J${9 + count}),2)`,
+    );
+    expect(sheet.getCell(`J${summaryStart + 1}`).value).toBe(2);
+    expect(sheet.getCell(`J${summaryStart + 2}`).value).toEqual({
+      formula: `ROUND(J${summaryStart}+J${summaryStart + 1}+2,2)`,
+      result: count * 10 + 4,
+    });
+    expect(sheet.getCell(`J${summaryStart + 3}`).formula).toBe(
+      `ROUND(J${summaryStart + 2}*20%,2)`,
+    );
+    expect(sheet.getCell(`J${summaryStart + 4}`).formula).toBe(
+      `ROUND(J${summaryStart + 2}-J${summaryStart + 3},2)`,
+    );
     const merges = Object.values(sheet.model.merges);
     expect(sheet.getCell(`B${9 + count}`).value).toBe(`SKU-${count}`);
     expect(sheet.getCell("J1").text).toContain("RCI260923001");
@@ -482,6 +502,46 @@ it("changing internal document name leaves formal XLSX identity and template con
   await workbook.xlsx.load(output);
   expect(workbook.worksheets[0].getCell("J1").text).toContain("OD261026001");
   expect(workbook.worksheets[0].getCell("J1").text).not.toContain("Marianne");
+});
+
+it("keeps long order numbers beside their label and preserves manual quantities and adjustments", async () => {
+  const template = await fetch(templateUrl).then((r) => r.arrayBuffer());
+  const model = normalizeOrderExportModel(
+    {
+      document_number: "ROMIKU-ORDER-ELIO-2026.10.16",
+      document_date: "2026-10-16",
+      deposit_percent: 30,
+      freight: 2,
+      discount: 1.5,
+    },
+    [
+      {
+        id: "a",
+        sku: "A",
+        quantity: 7,
+        unit_price: 1.005,
+        product_snapshot: {},
+        packing_snapshot: { cartons: 2, qty_per_carton: 4 },
+      },
+    ],
+  );
+  const output = await renderOrderXlsx(model, template);
+  const book = new ExcelJS.Workbook();
+  await book.xlsx.load(output);
+  const sh = book.worksheets[0];
+  expect(sh.getCell("I1").text).toBe(
+    "ORDER.NO: ROMIKU-ORDER-ELIO-2026.10.16\nDATE: 2026.10.16",
+  );
+  expect(sh.getCell("J1").master.address).toBe("I1");
+  expect(sh.getCell("J1").border.right?.style).toBe("thin");
+  expect(sh.getCell("H10").value).toBe(7);
+  expect(sh.getCell("J10").result).toBe(7.04);
+  expect(sh.getCell("J13").value).toEqual({
+    formula: "ROUND(J11+J12-1.5,2)",
+    result: 7.54,
+  });
+  expect(sh.getCell("J14").result).toBe(2.26);
+  expect(sh.getCell("J15").result).toBe(5.28);
 });
 
 it("preserves fractional quantity display in exported XLSX", async () => {

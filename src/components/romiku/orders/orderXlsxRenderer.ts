@@ -106,7 +106,7 @@ function fitDocumentRows(sheet: ExcelJS.Worksheet, headerRow: number) {
       let width = 0;
       for (let j = col; j <= end; j++)
         width += columnWidthPixels(sheet.getColumn(j).width ?? 8.43) * 0.75;
-      if (typeof cell.value === "number") {
+      if (typeof cell.value === "number" || typeof cell.result === "number") {
         const extra = /[¥$]/.test(cell.numFmt ?? "") ? 5 : 0;
         if ((cell.text.length + extra) * size * 0.58 > width - 6)
           cell.alignment = {
@@ -666,6 +666,46 @@ export async function preserveTemplatePackage(
   return output.generateAsync({ type: "arraybuffer", compression: "DEFLATE" });
 }
 
+function writeOrderHeader(sheet: ExcelJS.Worksheet, model: OrderExportModel) {
+  const labels = sheet.getCell("I1");
+  const values = sheet.getCell("J1");
+  const number = model.documentNumber.replace(/[\r\n]+/g, " ");
+  const date = formatDate(model.documentDate);
+  const size = values.font.size ?? 16;
+  const width = (col: number) =>
+    columnWidthPixels(sheet.getColumn(col).width ?? 8.43) * 0.75;
+  const units = (text: string) =>
+    Array.from(text).reduce(
+      (sum, ch) =>
+        sum + (ch.codePointAt(0)! > 255 ? 1 : /[A-Z]/.test(ch) ? 0.8 : 0.58),
+      0,
+    );
+  if (units(number) * size <= width(10) - 8) {
+    values.value = `${number}\n${date}`;
+    return;
+  }
+  // Keep each label on the same line as its value, without widening the product columns.
+  const [orderLabel, dateLabel] = labels.text.split(/\r?\n/);
+  const line = `${orderLabel} ${number}`;
+  const right = values.border.right;
+  sheet.mergeCells("I1:J1");
+  labels.value = `${line}\n${dateLabel} ${date}`;
+  labels.font = {
+    ...labels.font,
+    size: Math.max(
+      9,
+      Math.min(size, Math.floor((width(9) + width(10) - 12) / units(line))),
+    ),
+  };
+  labels.alignment = {
+    ...labels.alignment,
+    horizontal: "right",
+    vertical: "bottom",
+    wrapText: true,
+  };
+  values.style = { ...labels.style, border: { ...labels.border, right } };
+}
+
 /** Uses saved snapshot data only and reconstructs the template's dynamic merged region. */
 export async function renderOrderXlsx(
   model: OrderExportModel,
@@ -674,6 +714,7 @@ export async function renderOrderXlsx(
 ): Promise<ArrayBuffer> {
   const workbook = new ExcelJS.Workbook();
   await workbook.xlsx.load(template);
+  workbook.calcProperties.fullCalcOnLoad = true;
   const sheet = workbook.worksheets[0];
   const templateLayout = buildOrderTemplateLayout(
     TEMPLATE_SUMMARY - PRODUCT_START,
@@ -730,8 +771,7 @@ export async function renderOrderXlsx(
     Math.max(TEMPLATE_LAST_ROW, lastDynamicRow),
   );
   sheet.name = model.worksheetName;
-  sheet.getCell("J1").value =
-    `${model.documentNumber}\n${formatDate(model.documentDate)}`;
+  writeOrderHeader(sheet, model);
   // A8:B8 is the template-owned REQUIREMENTS title. Its merged C8:J8 region
   // is the saved Order notes content and must not source any live data.
   sheet.getCell("C8").value = model.requirements;
@@ -767,9 +807,19 @@ export async function renderOrderXlsx(
     sheet.getCell(row, 6).value = item.cartons;
     sheet.getCell(row, 7).value = item.qtyPerCarton;
     sheet.getCell(row, 7).numFmt = quantityNumberFormat(item.qtyPerCarton);
-    sheet.getCell(row, 8).value = item.quantity;
+    // Partial cartons and manually overridden quantities must survive recalculation.
+    const packed = item.cartons * item.qtyPerCarton;
+    sheet.getCell(row, 8).value =
+      item.cartons > 0 &&
+      item.qtyPerCarton > 0 &&
+      Math.abs(packed - item.quantity) < 1e-9
+        ? { formula: `F${row}*G${row}`, result: item.quantity }
+        : item.quantity;
     sheet.getCell(row, 9).value = item.unitPrice;
-    sheet.getCell(row, 10).value = item.amount;
+    sheet.getCell(row, 10).value = {
+      formula: `ROUND(ROUND(H${row},4)*ROUND(I${row},4),2)`,
+      result: item.amount,
+    };
     sheet.getCell(row, 9).numFmt = moneyFormat(model.currency);
     sheet.getCell(row, 10).numFmt = moneyFormat(model.currency);
   });
@@ -781,52 +831,70 @@ export async function renderOrderXlsx(
     )
   ).filter((image): image is PreparedProductImage => Boolean(image));
   const amounts = new Map(model.moneyRows.map((row) => [row.key, row.amount]));
+  const lastProduct = layout.summaryStart - 1;
+  const subtotal = amounts.get("subtotal") ?? 0;
+  const freight = amounts.get("freight") ?? 0;
+  const total = amounts.get("total") ?? 0;
+  // The fixed template has no separate expense or discount rows. Keep the saved
+  // net adjustment (including legacy totals) in cents, independent of later edits.
+  const adjustment =
+    (Math.round(total * 100) -
+      Math.round(subtotal * 100) -
+      Math.round(freight * 100)) /
+    100;
+  const adjustmentTerm = adjustment
+    ? `${adjustment > 0 ? "+" : ""}${adjustment}`
+    : "";
   applyStyle(sheet, layout.summaryStart, styles.summary);
   sheet.mergeCells(`A${layout.summaryStart}:E${layout.summaryStart}`);
   sheet.mergeCells(`G${layout.summaryStart}:I${layout.summaryStart}`);
   sheet.getCell(layout.summaryStart, 1).value = titles.totalCtn;
-  sheet.getCell(layout.summaryStart, 6).value = model.items.reduce(
-    (sum, item) => sum + item.cartons,
-    0,
-  );
+  sheet.getCell(layout.summaryStart, 6).value = {
+    formula: `SUM(F${layout.productStart}:F${lastProduct})`,
+    result: model.items.reduce((sum, item) => sum + item.cartons, 0),
+  };
   sheet.getCell(layout.summaryStart, 7).value = titles.subtotal;
-  sheet.getCell(layout.summaryStart, 10).value = amounts.get("subtotal") || 0;
+  sheet.getCell(layout.summaryStart, 10).value = {
+    formula: `ROUND(SUM(J${layout.productStart}:J${lastProduct}),2)`,
+    result: subtotal,
+  };
   sheet.getCell(layout.summaryStart, 10).numFmt = moneyFormat(model.currency);
   const summary = (
     row: number,
     style: RowStyle,
     title: string,
     amount: number,
+    formula?: string,
   ) => {
     applyStyle(sheet, row, style);
     sheet.mergeCells(`A${row}:I${row}`);
     sheet.getCell(row, 1).value = title;
-    sheet.getCell(row, 10).value = amount;
+    sheet.getCell(row, 10).value = formula
+      ? { formula, result: amount }
+      : amount;
     sheet.getCell(row, 10).numFmt = moneyFormat(model.currency);
   };
-  summary(
-    layout.freightRow,
-    styles.freight,
-    titles.freight,
-    amounts.get("freight") || 0,
-  );
+  summary(layout.freightRow, styles.freight, titles.freight, freight);
   summary(
     layout.totalAmountRow,
     styles.total,
     titles.total,
-    amounts.get("total") || 0,
+    total,
+    `ROUND(J${layout.summaryStart}+J${layout.freightRow}${adjustmentTerm},2)`,
   );
   summary(
     layout.depositRow,
     styles.deposit,
     titles.deposit,
     amounts.get("deposit") || 0,
+    `ROUND(J${layout.totalAmountRow}*${model.depositPercent}%,2)`,
   );
   summary(
     layout.balanceRow,
     styles.balance,
     titles.balance,
     amounts.get("balance") || 0,
+    `ROUND(J${layout.totalAmountRow}-J${layout.depositRow},2)`,
   );
   if (model.terms.length) {
     applyStyle(sheet, layout.termsTitleRow, styles.termsTitle);
